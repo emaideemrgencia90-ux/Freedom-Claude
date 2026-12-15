@@ -68,6 +68,11 @@ async def provider_catalog() -> dict[str, Any]:
 async def update_provider_enabled(
     provider_id: str, request: ProviderEnabledRequest
 ) -> dict[str, Any]:
+    if not os.getenv("FREEDOM_API_KEY", "").strip():
+        raise HTTPException(
+            status_code=403,
+            detail="Set FREEDOM_API_KEY on the server before changing provider settings",
+        )
     try:
         config = set_provider_enabled(provider_id, request.enabled)
     except KeyError as exc:
