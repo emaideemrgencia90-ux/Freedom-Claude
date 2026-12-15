@@ -37,3 +37,9 @@ def test_gateway_key_is_required_when_configured(monkeypatch):
         headers={"Authorization": "Bearer test-secret"},
     )
     assert authorized.status_code == 200
+
+
+def test_dashboard_script_has_no_escaped_newline_tokens():
+    response = client.get("/")
+    assert chr(92) + "nconst gatewayStoreKey" not in response.text
+    assert chr(92) + "nfunction gatewayHeaders" not in response.text
