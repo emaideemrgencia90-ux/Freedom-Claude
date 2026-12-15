@@ -96,3 +96,13 @@ def test_provider_toggle_requires_gateway_key_when_configured(monkeypatch):
         json={"enabled": True},
     )
     assert unauthorized.status_code == 401
+
+
+def test_provider_toggle_requires_gateway_secret_to_be_configured(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    response = client.post(
+        "/api/providers/groq/enabled",
+        json={"enabled": True},
+    )
+    assert response.status_code == 403
+    assert "FREEDOM_API_KEY" in response.json()["detail"]
