@@ -56,3 +56,43 @@ def test_disabled_provider_cannot_be_selected(monkeypatch):
     )
     assert response.status_code == 403
     assert "disabled" in response.json()["detail"].lower()
+
+
+def test_provider_enabled_can_be_changed_from_api(tmp_path, monkeypatch):
+    config_path = tmp_path / "providers.yaml"
+    config_path.write_text(
+        "providers:\\n  demo:\\n    enabled: false\\n    kind: openai_compatible\\n"
+        "    base_url: https://example.invalid/v1\\n    api_key_env: DEMO_KEY\\n"
+        "    model: demo-model\\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
+
+    response = client.post(
+        "/api/providers/demo/enabled",
+        json={"enabled": True},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"id": "demo", "enabled": True}
+    assert "enabled: true" in config_path.read_text(encoding="utf-8")
+
+
+def test_provider_toggle_rejects_unknown_id(tmp_path, monkeypatch):
+    config_path = tmp_path / "providers.yaml"
+    config_path.write_text("providers: {}\\n", encoding="utf-8")
+    monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
+
+    response = client.post(
+        "/api/providers/not-configured/enabled",
+        json={"enabled": True},
+    )
+    assert response.status_code == 404
+
+
+def test_provider_toggle_requires_gateway_key_when_configured(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "test-secret")
+    unauthorized = client.post(
+        "/api/providers/groq/enabled",
+        json={"enabled": True},
+    )
+    assert unauthorized.status_code == 401
