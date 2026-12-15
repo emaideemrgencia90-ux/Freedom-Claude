@@ -13,14 +13,14 @@ providers:
     kind: openai_compatible
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
-    model: llama-3.3-70b-versatile
+    model: openai/gpt-oss-120b
     timeout_seconds: 60
   openrouter:
     enabled: false
     kind: openai_compatible
     base_url: https://openrouter.ai/api/v1
     api_key_env: OPENROUTER_API_KEY
-    model: openai/gpt-oss-20b:free
+    model: openrouter/free
     timeout_seconds: 90
 
 routing:
