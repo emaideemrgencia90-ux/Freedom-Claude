@@ -12,8 +12,9 @@ Ollama commonly runs locally without a hosted API key. Install and run Ollama se
 
 - **Groq** uses the OpenAI-compatible endpoint `https://api.groq.com/openai/v1`. The example model is `openai/gpt-oss-120b`; confirm current model availability and your account's limits in the [official Groq docs](https://console.groq.com/docs/openai) and [rate-limit reference](https://console.groq.com/docs/rate-limits).
 - **OpenRouter** uses `https://openrouter.ai/api/v1`. The example model `openrouter/free` asks OpenRouter to select an available free model. Free-model requests are rate-limited; the provider currently documents a 20 requests/minute and 50 requests/day limit for `:free` models. See the [official free-model guide](https://openrouter.ai/collections/free-models/).
+- **SambaNova Cloud** uses the OpenAI-compatible endpoint `https://api.sambanova.ai/v1`. The example model ID is a starting configuration only; verify the exact model ID and availability in your SambaNova console and official [integration guide](https://docs.sambanova.ai/docs/en/integrations/vscode). Do not assume the service is free: its plan page describes pay-as-you-go credits and asks users to add a payment method before using credits. Review current billing terms before enabling it.
 
-Both hosted providers are disabled by default. Add your own key in the mobile dashboard or local environment before enabling them. A free model or tier is not unlimited, guaranteed, or necessarily suitable for production. Check the provider's current terms and account dashboard before use.
+Hosted providers are disabled by default. Add your own key in the mobile dashboard or local environment before enabling them. A free model or tier is not unlimited, guaranteed, or necessarily suitable for production. Check the provider's current terms and account dashboard before use.
 
 ## Multi-provider routing
 
