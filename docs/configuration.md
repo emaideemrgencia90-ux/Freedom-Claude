@@ -8,8 +8,10 @@ Copy `.env.example` to `.env` and fill in only the keys for providers you use. T
 
 Ollama commonly runs locally without a hosted API key. Install and run Ollama separately, download a model using Ollama's own interface, and confirm that its OpenAI-compatible endpoint is available at the configured URL.
 
-## Routing and fallback
+## Multi-provider routing
 
-The gateway tries `DEFAULT_PROVIDER` first, followed by the IDs in `routing.fallback`. Disabled providers are skipped. A provider failure may move the request to the next configured provider.
+The gateway rotates the first-choice provider between requests using round-robin routing, then falls back through the remaining IDs in `routing.fallback` if a provider returns an error. Disabled providers are skipped. An explicit `X-Provider-ID` selection is never silently changed.
 
-Fallback can send prompts to another provider. Do not enable hosted fallbacks for confidential data unless you understand and accept each provider's data-handling terms.
+Round-robin distributes requests; it does **not** merge provider token quotas, guarantee a monthly token amount, or make a free tier unlimited. Each provider enforces its own limits, rate limits and model context window. A successful response from one provider may still be subject to that provider's own quota.
+
+Fallback can send prompts to another provider. Do not enable hosted fallbacks for confidential data unless you understand and accept each provider's data-handling terms. The public provider catalog intentionally omits internal base URLs.
