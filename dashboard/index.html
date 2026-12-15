@@ -59,6 +59,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 <div id="saved"><p class="sub">Nenhum provedor salvo.</p></div>
 </section>
 <section class="card">
+<h2>Provedores disponíveis no servidor</h2>
+<p class="sub">Ative ou desative provedores já cadastrados no servidor. Isso altera apenas a configuração do gateway; não cria contas nem fornece chaves de API.</p>
+<div id="serverProviders"><p class="sub">Carregando provedores…</p></div>
+<div id="providerAdminStatus" class="status">Aguardando lista do servidor…</div>
+</section>
+<section class="card">
 <h2>Próximos recursos</h2>
 <p class="sub">Esta primeira versão oferece configuração e teste de provedores. Depois entram seleção automática de modelos, fallback visual, histórico, instalação como aplicativo e integração compatível com clientes externos.</p>
 </section>
@@ -73,6 +79,33 @@ const catalog={
  openrouter:{model:'openai/gpt-oss-20b:free',label:'OpenRouter'},
  ollama:{model:'llama3.2',label:'Ollama'}
 };
+async function loadServerProviders(){
+ const container=$('serverProviders');
+ try{
+  const response=await fetch('/api/providers',{headers:gatewayHeaders()});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'HTTP '+response.status);
+  container.innerHTML=data.providers.map(p=>'<div class="provider"><div class="row"><div><strong>'+escapeHtml(p.id)+'</strong><small>Modelo padrão: '+escapeHtml(p.model)+'</small></div><button class="'+(p.enabled?'danger':'secondary')+'" data-provider="'+escapeHtml(p.id)+'" data-enabled="'+(!p.enabled)+'">'+(p.enabled?'Desativar':'Ativar')+'</button></div><small>Estado: '+(p.enabled?'Ativo':'Desativado')+' · Chave necessária: '+(p.needs_key?'sim':'não')+'</small></div>').join('');
+  container.querySelectorAll('button[data-provider]').forEach(button=>button.addEventListener('click',()=>toggleServerProvider(button.dataset.provider,button.dataset.enabled==='true',button)));
+  status('providerAdminStatus','Lista atualizada do servidor.','good');
+ }catch(error){
+  container.innerHTML='<p class="sub">Não foi possível carregar os provedores.</p>';
+  status('providerAdminStatus','Falha: '+error.message+' · Confira a chave do gateway.','bad');
+ }
+}
+async function toggleServerProvider(id,enabled,button){
+ button.disabled=true;
+ try{
+  const response=await fetch('/api/providers/'+encodeURIComponent(id)+'/enabled',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json'}),body:JSON.stringify({enabled})});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'HTTP '+response.status);
+  status('providerAdminStatus',id+' '+(data.enabled?'ativado':'desativado')+' no servidor.','good');
+  await loadServerProviders();
+ }catch(error){
+  status('providerAdminStatus','Não foi possível alterar '+id+': '+error.message,'bad');
+  button.disabled=false;
+ }
+}
 function read(){try{return JSON.parse(localStorage.getItem(storeKey)||'{}')}catch{return {}}}
 function write(data){localStorage.setItem(storeKey,JSON.stringify(data))}
 function current(){return {id:$('provider').value,model:$('model').value.trim(),key:$('apiKey').value.trim()}}
@@ -85,6 +118,6 @@ $('save').onclick=()=>{const p=current();if(!p.model){status('saveStatus','Infor
 $('forget').onclick=()=>{const data=read();delete data[$('provider').value];write(data);$('apiKey').value='';render();status('saveStatus','Chave/configuração removida deste navegador.','good')};
 $('checkServer').onclick=async()=>{try{const r=await fetch('/health');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();$('connection').textContent='Online';status('serverStatus','Gateway ativo · versão '+d.version,'good')}catch(e){$('connection').textContent='Offline';status('serverStatus','Não foi possível acessar o gateway. Verifique se ele está iniciado.','bad')}};
 $('test').onclick=async()=>{const p=current(),saved=read()[p.id];if(!p.key&&p.id!=='ollama')p.key=saved?.key||'';if(!p.model)p.model=saved?.model||catalog[p.id].model;if(p.id!=='ollama'&&!p.key){status('testStatus','Salve ou informe a chave de API primeiro.','bad');return}status('testStatus','Enviando teste…');$('test').disabled=true;try{const r=await fetch('/v1/chat/completions',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json','X-Provider-ID':p.id,'X-Provider-Key':p.key,'X-Model':p.model}),body:JSON.stringify({messages:[{role:'user',content:$('prompt').value}],max_tokens:100})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Falha HTTP '+r.status);status('testStatus',data.choices?.[0]?.message?.content||'Resposta recebida.','good')}catch(e){status('testStatus','Falha: '+e.message,'bad')}finally{$('test').disabled=false}};
-$('model').value=catalog.groq.model;$('gatewayKey').value=localStorage.getItem(gatewayStoreKey)||'';$('gatewayKey').addEventListener('change',()=>localStorage.setItem(gatewayStoreKey,$('gatewayKey').value.trim()));render();$('checkServer').click();
+$('model').value=catalog.groq.model;$('gatewayKey').value=localStorage.getItem(gatewayStoreKey)||'';$('gatewayKey').addEventListener('change',()=>localStorage.setItem(gatewayStoreKey,$('gatewayKey').value.trim()));render();$('checkServer').click();loadServerProviders();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/assets/sw.js').catch(()=>{})}
 </script></body></html>
