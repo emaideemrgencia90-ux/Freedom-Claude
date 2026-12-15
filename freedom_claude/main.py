@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -15,12 +16,28 @@ from .security import require_client_key
 
 app = FastAPI(
     title="Freedom Claude",
-    version="0.2.0",
+    version="0.3.0",
     description="Mobile-first, local-first AI gateway for configured providers.",
 )
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
 app.mount("/assets", StaticFiles(directory=DASHBOARD_DIR), name="assets")
+
+# Process-local round-robin state. This balances requests, not token quotas.
+_routing_lock = threading.Lock()
+_routing_index = 0
+
+
+def _candidate_order(candidates: list[str]) -> list[str]:
+    """Rotate the first-choice provider while preserving fallback order."""
+    global _routing_index
+    unique = list(dict.fromkeys(candidates))
+    if len(unique) < 2:
+        return unique
+    with _routing_lock:
+        start = _routing_index % len(unique)
+        _routing_index += 1
+    return unique[start:] + unique[:start]
 
 
 class ProviderEnabledRequest(BaseModel):
@@ -43,7 +60,7 @@ async def dashboard() -> FileResponse:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "freedom-claude", "version": "0.2.0"}
+    return {"status": "ok", "service": "freedom-claude", "version": "0.3.0"}
 
 
 @app.get("/api/providers", dependencies=[Depends(require_client_key)])
@@ -55,7 +72,6 @@ async def provider_catalog() -> dict[str, Any]:
                 "id": provider_id,
                 "model": provider.model,
                 "kind": provider.kind,
-                "base_url": provider.base_url,
                 "enabled": provider.enabled,
                 "needs_key": bool(provider.api_key_env),
             }
@@ -110,7 +126,7 @@ async def completions(
     config = load_config()
     payload = request.model_dump(exclude_none=True)
 
-    # A dashboard-selected provider is explicit and never silently falls back.
+    # Explicit selection is honored exactly; it never silently switches providers.
     if x_provider_id:
         provider = config.providers.get(x_provider_id)
         if provider is None:
@@ -128,19 +144,25 @@ async def completions(
 
     requested_provider = os.getenv("DEFAULT_PROVIDER", "").strip()
     candidates = ([requested_provider] if requested_provider else []) + config.routing.fallback
-    candidates = list(dict.fromkeys(candidates))
     if not candidates:
         candidates = list(config.providers)
-
     last_error: str | None = None
-    for provider_id in candidates:
+    attempted = False
+
+    # Rotate first choice across requests; failures still fall through to the
+    # remaining providers. Actual provider quotas remain separate.
+    for provider_id in _candidate_order(candidates):
         provider = config.providers.get(provider_id)
         if provider is None or not provider.enabled:
             continue
+        attempted = True
         try:
             return await chat_completion(provider_id, provider, payload)
         except ProviderError as exc:
             last_error = str(exc)
 
-    detail = last_error or "No enabled provider is configured. Check config/providers.yaml."
+    detail = last_error or (
+        "No enabled provider is configured." if not attempted
+        else "All configured providers failed."
+    )
     raise HTTPException(status_code=503, detail=detail)
