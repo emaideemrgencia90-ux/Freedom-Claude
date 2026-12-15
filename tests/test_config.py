@@ -14,3 +14,12 @@ def test_hosted_provider_examples_use_documented_model_aliases():
     assert config.providers["openrouter"].model == "openrouter/free"
     assert config.providers["groq"].enabled is False
     assert config.providers["openrouter"].enabled is False
+
+
+def test_sambanova_is_configured_but_disabled_by_default():
+    config = load_config("config/providers.yaml")
+    provider = config.providers["sambanova"]
+    assert provider.base_url == "https://api.sambanova.ai/v1"
+    assert provider.api_key_env == "SAMBANOVA_API_KEY"
+    assert provider.enabled is False
+    assert "sambanova" in config.routing.fallback
