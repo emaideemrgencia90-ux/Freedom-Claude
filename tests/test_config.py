@@ -6,3 +6,11 @@ def test_loads_repository_provider_config():
     assert "ollama" in config.providers
     assert config.providers["ollama"].kind == "openai_compatible"
     assert config.routing.fallback
+
+
+def test_hosted_provider_examples_use_documented_model_aliases():
+    config = load_config("config/providers.yaml")
+    assert config.providers["groq"].model == "openai/gpt-oss-120b"
+    assert config.providers["openrouter"].model == "openrouter/free"
+    assert config.providers["groq"].enabled is False
+    assert config.providers["openrouter"].enabled is False
