@@ -21,7 +21,7 @@ Freedom Claude centralizes model-provider configuration, routing, health checks 
 
 ## Mobile dashboard
 
-The app serves a responsive dashboard at the root URL. After starting the server, open `http://127.0.0.1:8000/` on the same device. The dashboard can be installed from the browser menu when supported. Provider keys entered in the dashboard are stored in that browser's local storage and sent to the gateway only when a request is made; they are not written to the repository or server config. Do not use this storage on shared devices. If `FREEDOM_API_KEY` is enabled, the dashboard currently needs a matching gateway-auth configuration before protected endpoints can be used.
+The app serves a responsive dashboard at the root URL. After starting the server, open `http://127.0.0.1:8000/` on the same device. The dashboard can be installed from the browser menu when supported. Provider keys entered in the dashboard are stored in that browser's local storage and sent to the gateway only when a request is made; they are not written to the repository or server config. Do not use this storage on shared devices. If `FREEDOM_API_KEY` is enabled, enter the same value in the dashboard's **Gateway key** field; it is sent as a Bearer token to protected endpoints.
 
 See [Android setup](docs/android.md).
 
