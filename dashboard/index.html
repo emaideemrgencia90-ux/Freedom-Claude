@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131b">
+<meta name="description" content="Painel móvel do Freedom Claude para configurar provedores de IA.">
+<link rel="manifest" href="/assets/manifest.webmanifest">
+<title>Freedom Claude</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1119;--panel:#171e2b;--panel2:#202a3a;--text:#f3f6fb;--muted:#a7b2c3;--line:#303c50;--accent:#8b9cff;--good:#65d6a2;--bad:#ff8e8e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1a2540 0,#0d1119 48%);color:var(--text);font:16px system-ui,-apple-system,sans-serif;min-height:100vh}
+main{width:min(100% - 28px,760px);margin:auto;padding:24px 0 calc(36px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;margin:8px 0 22px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#8495ff,#5868d9);display:grid;place-items:center;font-size:23px;font-weight:800}
+h1{font-size:22px;margin:0}header p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.card{background:rgba(23,30,43,.94);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 10px 30px #0002}
+h2{font-size:17px;margin:0 0 14px}.sub{color:var(--muted);font-size:13px;line-height:1.5}
+label{display:block;color:#dce4f2;font-size:13px;margin:13px 0 7px}input,select,textarea{width:100%;border:1px solid #3b4960;background:#0f1622;color:var(--text);border-radius:11px;padding:13px;font:inherit;min-height:48px}input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+button{border:0;border-radius:12px;padding:13px 16px;font:600 14px system-ui;cursor:pointer;min-height:46px;background:var(--accent);color:#0c1020}button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}button.danger{background:#40252c;color:#ffc4c4}button:disabled{opacity:.5}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.actions button{flex:1}
+.status{padding:11px 13px;border-radius:11px;background:#101722;color:var(--muted);font-size:13px;margin-top:12px;line-height:1.45}.status.good{color:var(--good)}.status.bad{color:var(--bad)}
+.provider{border:1px solid var(--line);background:#121a27;border-radius:13px;padding:13px;margin:10px 0}.provider strong{display:block}.provider small{color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.pill{font-size:11px;color:#b9c5ff;background:#293252;border-radius:20px;padding:5px 9px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
+@media(min-width:600px){main{padding-top:38px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:0}}
+</style>
+</head>
+<body><main>
+<header><div class="logo">F</div><div><h1>Freedom Claude</h1><p>Seu painel de IA, direto pelo celular</p></div></header>
+<section class="card">
+<div class="row"><h2>Conexão</h2><span class="pill" id="connection">Verificando</span></div>
+<p class="sub">Este painel configura o gateway que está rodando neste endereço. Comece verificando se o servidor está ativo.</p>
+<div class="actions"><button id="checkServer" class="secondary">Testar servidor</button></div>
+<div id="serverStatus" class="status">Aguardando verificação…</div>
+</section>
+<div class="grid">
+<section class="card">
+<h2>Adicionar provedor</h2>
+<label for="provider">Provedor</label><select id="provider">
+<option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="ollama">Ollama (local)</option>
+</select>
+<label for="model">ID do modelo</label><input id="model" autocomplete="off" value="llama-3.3-70b-versatile" placeholder="ID exato do modelo">
+<label for="apiKey">Chave de API</label><input id="apiKey" type="password" autocomplete="off" placeholder="Cole sua chave aqui (Ollama pode ficar vazio)">
+<p class="sub">A chave fica salva somente neste navegador e é enviada ao gateway quando você testa/usa o provedor. Não a coloque em arquivos do GitHub. Evite usar o painel em aparelhos compartilhados.</p>
+<div class="actions"><button id="save">Salvar no celular</button><button id="forget" class="secondary">Apagar chave</button></div>
+<div id="saveStatus" class="status">Nenhuma alteração ainda.</div>
+</section>
+<section class="card">
+<h2>Testar modelo</h2>
+<label for="prompt">Mensagem de teste</label><input id="prompt" value="Responda apenas: Freedom Claude conectado!">
+<div class="actions"><button id="test">Testar provedor</button></div>
+<div id="testStatus" class="status">Escolha um provedor e salve a configuração primeiro.</div>
+</section>
+</div>
+<section class="card">
+<h2>Configurações salvas neste celular</h2>
+<div id="saved"><p class="sub">Nenhum provedor salvo.</p></div>
+</section>
+<section class="card">
+<h2>Próximos recursos</h2>
+<p class="sub">Esta primeira versão oferece configuração e teste de provedores. Depois entram seleção automática de modelos, fallback visual, histórico, instalação como aplicativo e integração compatível com clientes externos.</p>
+</section>
+<footer>Freedom Claude · Painel inicial · Nunca compartilhe suas chaves de API.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const storeKey='freedomClaude.providers.v1';
+const catalog={
+ groq:{model:'llama-3.3-70b-versatile',label:'Groq'},
+ openrouter:{model:'openai/gpt-oss-20b:free',label:'OpenRouter'},
+ ollama:{model:'llama3.2',label:'Ollama'}
+};
+function read(){try{return JSON.parse(localStorage.getItem(storeKey)||'{}')}catch{return {}}}
+function write(data){localStorage.setItem(storeKey,JSON.stringify(data))}
+function current(){return {id:$('provider').value,model:$('model').value.trim(),key:$('apiKey').value.trim()}}
+function status(id,msg,type=''){const el=$(id);el.textContent=msg;el.className='status '+type}
+function render(){const data=read(),keys=Object.keys(data);$('saved').innerHTML=keys.length?keys.map(id=>'<div class="provider"><div class="row"><strong>'+catalog[id].label+'</strong><span class="pill">Salvo neste aparelho</span></div><small>Modelo: '+escapeHtml(data[id].model)+' · Chave: '+(data[id].key?'armazenada':'não necessária/não informada')+'</small></div>').join(''):'<p class="sub">Nenhum provedor salvo.</p>'}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('provider').addEventListener('change',()=>{const p=read()[$('provider').value];$('model').value=p?.model||catalog[$('provider').value].model;$('apiKey').value=p?.key||''});
+$('save').onclick=()=>{const p=current();if(!p.model){status('saveStatus','Informe o ID do modelo.','bad');return}if(p.id!=='ollama'&&!p.key){status('saveStatus','Informe a chave de API deste provedor.','bad');return}const data=read();data[p.id]=p;write(data);render();status('saveStatus','Configuração salva neste navegador.','good')};
+$('forget').onclick=()=>{const data=read();delete data[$('provider').value];write(data);$('apiKey').value='';render();status('saveStatus','Chave/configuração removida deste navegador.','good')};
+$('checkServer').onclick=async()=>{try{const r=await fetch('/health');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();$('connection').textContent='Online';status('serverStatus','Gateway ativo · versão '+d.version,'good')}catch(e){$('connection').textContent='Offline';status('serverStatus','Não foi possível acessar o gateway. Verifique se ele está iniciado.','bad')}};
+$('test').onclick=async()=>{const p=current(),saved=read()[p.id];if(!p.key&&p.id!=='ollama')p.key=saved?.key||'';if(!p.model)p.model=saved?.model||catalog[p.id].model;if(p.id!=='ollama'&&!p.key){status('testStatus','Salve ou informe a chave de API primeiro.','bad');return}status('testStatus','Enviando teste…');$('test').disabled=true;try{const r=await fetch('/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','X-Provider-ID':p.id,'X-Provider-Key':p.key,'X-Model':p.model},body:JSON.stringify({messages:[{role:'user',content:$('prompt').value}],max_tokens:100})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Falha HTTP '+r.status);status('testStatus',data.choices?.[0]?.message?.content||'Resposta recebida.','good')}catch(e){status('testStatus','Falha: '+e.message,'bad')}finally{$('test').disabled=false}};
+$('model').value=catalog.groq.model;render();$('checkServer').click();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/assets/sw.js').catch(()=>{})}
+</script></body></html>
