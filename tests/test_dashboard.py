@@ -43,3 +43,16 @@ def test_dashboard_script_has_no_escaped_newline_tokens():
     response = client.get("/")
     assert chr(92) + "nconst gatewayStoreKey" not in response.text
     assert chr(92) + "nfunction gatewayHeaders" not in response.text
+
+
+def test_disabled_provider_cannot_be_selected(monkeypatch):
+    from freedom_claude.config import load_config
+
+    monkeypatch.setattr("freedom_claude.main.load_config", load_config)
+    response = client.post(
+        "/v1/chat/completions",
+        headers={"X-Provider-ID": "groq", "X-Provider-Key": "not-a-real-key"},
+        json={"messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 403
+    assert "disabled" in response.json()["detail"].lower()
