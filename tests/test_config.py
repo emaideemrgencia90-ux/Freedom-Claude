@@ -5,6 +5,7 @@ from freedom_claude.providers import ProviderError, resolve_base_url
 def test_loads_repository_provider_config():
     config = load_config("config/providers.yaml")
     assert "ollama" in config.providers
+    assert config.providers["ollama"].enabled is False
     assert config.providers["ollama"].kind == "openai_compatible"
     assert config.routing.fallback
 
