@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import load_config
@@ -12,9 +15,12 @@ from .security import require_client_key
 
 app = FastAPI(
     title="Freedom Claude",
-    version="0.1.0",
-    description="Local-first gateway for configured OpenAI-compatible AI providers.",
+    version="0.2.0",
+    description="Mobile-first, local-first AI gateway for configured providers.",
 )
+
+DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
+app.mount("/assets", StaticFiles(directory=DASHBOARD_DIR), name="assets")
 
 
 class ChatRequest(BaseModel):
@@ -26,9 +32,32 @@ class ChatRequest(BaseModel):
     stream: bool = False
 
 
+@app.get("/")
+async def dashboard() -> FileResponse:
+    return FileResponse(DASHBOARD_DIR / "index.html")
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "freedom-claude"}
+    return {"status": "ok", "service": "freedom-claude", "version": "0.2.0"}
+
+
+@app.get("/api/providers", dependencies=[Depends(require_client_key)])
+async def provider_catalog() -> dict[str, Any]:
+    config = load_config()
+    return {
+        "providers": [
+            {
+                "id": provider_id,
+                "model": provider.model,
+                "kind": provider.kind,
+                "base_url": provider.base_url,
+                "enabled": provider.enabled,
+                "needs_key": bool(provider.api_key_env),
+            }
+            for provider_id, provider in config.providers.items()
+        ]
+    }
 
 
 @app.get("/v1/models", dependencies=[Depends(require_client_key)])
@@ -45,19 +74,38 @@ async def models() -> dict[str, Any]:
 
 
 @app.post("/v1/chat/completions", dependencies=[Depends(require_client_key)])
-async def completions(request: ChatRequest) -> dict[str, Any]:
+async def completions(
+    request: ChatRequest,
+    x_provider_id: str | None = Header(default=None),
+    x_provider_key: str | None = Header(default=None),
+    x_model: str | None = Header(default=None),
+) -> dict[str, Any]:
     if request.stream:
         raise HTTPException(status_code=400, detail="Streaming is not supported yet; set stream=false")
 
     config = load_config()
+    payload = request.model_dump(exclude_none=True)
+
+    # A dashboard-selected provider is explicit and never silently falls back.
+    if x_provider_id:
+        provider = config.providers.get(x_provider_id)
+        if provider is None:
+            raise HTTPException(status_code=400, detail="Unknown provider ID")
+        try:
+            return await chat_completion(
+                x_provider_id, provider, payload,
+                api_key_override=x_provider_key,
+                model_override=x_model,
+            )
+        except ProviderError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
     requested_provider = os.getenv("DEFAULT_PROVIDER", "").strip()
     candidates = ([requested_provider] if requested_provider else []) + config.routing.fallback
-    # Preserve order while removing duplicates.
     candidates = list(dict.fromkeys(candidates))
     if not candidates:
         candidates = list(config.providers)
 
-    payload = request.model_dump(exclude_none=True)
     last_error: str | None = None
     for provider_id in candidates:
         provider = config.providers.get(provider_id)
