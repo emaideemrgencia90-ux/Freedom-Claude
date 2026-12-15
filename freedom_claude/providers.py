@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import httpx
@@ -10,6 +11,14 @@ from .config import ProviderConfig
 
 class ProviderError(RuntimeError):
     pass
+
+
+def resolve_base_url(provider: ProviderConfig) -> str:
+    """Expand environment placeholders in provider URLs without exposing secrets."""
+    base_url = os.path.expandvars(provider.base_url)
+    if re.search(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?", base_url):
+        raise ProviderError("A required environment variable in the provider URL is missing")
+    return base_url.rstrip("/")
 
 
 async def chat_completion(
@@ -34,7 +43,7 @@ async def chat_completion(
 
     request_body = dict(payload)
     request_body["model"] = model_override or payload.get("model") or provider.model
-    url = provider.base_url.rstrip("/") + "/chat/completions"
+    url = resolve_base_url(provider) + "/chat/completions"
 
     try:
         async with httpx.AsyncClient(timeout=provider.timeout_seconds) as client:
