@@ -17,7 +17,12 @@ This is a developer-oriented setup using Termux. It does not require a PC, but t
    ```sh
    pip install -r requirements.txt
    ```
-5. Start the local gateway:
+5. Configure a gateway password before enabling provider controls:
+   ```sh
+   export FREEDOM_API_KEY="crie-uma-chave-longa-e-unica"
+   ```
+   Use the same value in the dashboard field **Chave do gateway**. Do not commit this value or share it.
+6. Start the local gateway:
    ```sh
    uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
    ```
@@ -33,16 +38,8 @@ Keep Termux open while using the dashboard. Android may stop background processe
 - Hosted providers may charge money or change free-tier rules. Check current terms and pricing before sending requests.
 - Ollama requires a separate local Ollama installation/runtime and is not automatically installed by these steps. Android compatibility and performance depend on device capabilities.
 
-## Enable a hosted provider
+## Enable a provider from the dashboard
 
-Providers are disabled by default in `config/providers.yaml`. This is intentional: it prevents accidental requests to a provider before you choose to use it.
-
-1. In Termux, open the configuration:
-   ```sh
-   nano config/providers.yaml
-   ```
-2. Change `enabled: false` to `enabled: true` only for the provider you intend to use (Groq or OpenRouter).
-3. Save the file and restart the gateway.
-4. Open the dashboard, select that provider, enter its model ID and API key, then save/test it.
+Providers are disabled by default. After setting `FREEDOM_API_KEY` and starting the gateway, enter that same gateway key in the dashboard. The **Provedores disponíveis no servidor** section lets you activate or deactivate providers already listed in `config/providers.yaml`; no YAML editing or restart is required. The endpoint changes only the provider `enabled` flag and refuses unknown provider IDs. Then select the provider, enter its model ID and provider API key, and save/test it. The gateway key and provider API key are different.
 
 The dashboard sends the provider key only to the local gateway in a request header. It stores the key in the browser's local storage on that phone; do not use this on a shared device. Provider keys and gateway keys are different: the provider key authorizes model usage, while `FREEDOM_API_KEY` protects access to your local gateway.
