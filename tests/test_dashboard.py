@@ -61,9 +61,9 @@ def test_disabled_provider_cannot_be_selected(monkeypatch):
 def test_provider_enabled_can_be_changed_from_api(tmp_path, monkeypatch):
     config_path = tmp_path / "providers.yaml"
     config_path.write_text(
-        "providers:\\n  demo:\\n    enabled: false\\n    kind: openai_compatible\\n"
-        "    base_url: https://example.invalid/v1\\n    api_key_env: DEMO_KEY\\n"
-        "    model: demo-model\\n",
+        "providers:\n  demo:\n    enabled: false\n    kind: openai_compatible\n"
+        "    base_url: https://example.invalid/v1\n    api_key_env: DEMO_KEY\n"
+        "    model: demo-model\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
@@ -79,7 +79,7 @@ def test_provider_enabled_can_be_changed_from_api(tmp_path, monkeypatch):
 
 def test_provider_toggle_rejects_unknown_id(tmp_path, monkeypatch):
     config_path = tmp_path / "providers.yaml"
-    config_path.write_text("providers: {}\\n", encoding="utf-8")
+    config_path.write_text("providers: {}\n", encoding="utf-8")
     monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
 
     response = client.post(
