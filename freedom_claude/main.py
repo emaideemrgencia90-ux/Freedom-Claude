@@ -73,7 +73,7 @@ async def provider_catalog() -> dict[str, Any]:
                 "model": provider.model,
                 "kind": provider.kind,
                 "enabled": provider.enabled,
-                "needs_key": bool(provider.api_key_env),
+                "needs_key": bool(provider.api_key_env) and provider_id != "ollama",
             }
             for provider_id, provider in config.providers.items()
         ]
