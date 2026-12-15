@@ -25,3 +25,8 @@ The gateway rotates the first-choice provider between requests using round-robin
 Round-robin distributes requests; it does **not** merge provider token quotas, guarantee a monthly token amount, or make a free tier unlimited. Each provider enforces its own limits, rate limits and model context window. A successful response from one provider may still be subject to that provider's own quota.
 
 Fallback can send prompts to another provider. Do not enable hosted fallbacks for confidential data unless you understand and accept each provider's data-handling terms. The public provider catalog intentionally omits internal base URLs.
+
+
+### Cohere
+
+Cohere is configured through its official OpenAI-compatible Compatibility API at `https://api.cohere.ai/compatibility/v1`. The example model is `command-a-plus-05-2026`; verify current model availability and pricing before use. Add `COHERE_API_KEY` to the server environment or enter the provider key in the mobile dashboard. It is disabled by default. This configuration does not imply a free quota.
