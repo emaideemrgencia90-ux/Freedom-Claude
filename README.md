@@ -19,6 +19,12 @@ Freedom Claude centralizes model-provider configuration, routing, health checks 
 - **Claude Code:** use only integration methods supported by the installed Claude Code version and the selected provider. This project does not bypass Anthropic authentication, subscriptions, usage limits or safeguards. The initial gateway exposes an OpenAI-compatible API; it is not automatically an Anthropic Messages API replacement. See [Claude Code integration](docs/claude-code.md).
 - **Claude Web:** the official claude.ai website cannot be transparently switched to Groq, OpenRouter, Ollama or another provider through this repository. Use Claude Web normally, under Anthropic's official terms. See [Claude Web](docs/claude-web.md).
 
+## Mobile dashboard
+
+The app serves a responsive dashboard at the root URL. After starting the server, open `http://127.0.0.1:8000/` on the same device. The dashboard can be installed from the browser menu when supported. Provider keys entered in the dashboard are stored in that browser's local storage and sent to the gateway only when a request is made; they are not written to the repository or server config. Do not use this storage on shared devices. If `FREEDOM_API_KEY` is enabled, the dashboard currently needs a matching gateway-auth configuration before protected endpoints can be used.
+
+See [Android setup](docs/android.md).
+
 ## Quick start
 
 Requires Python 3.11+.
