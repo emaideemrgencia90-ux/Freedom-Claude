@@ -69,3 +69,13 @@ def test_provider_url_rejects_missing_environment_variables(monkeypatch):
         assert "environment variable" in str(exc)
     else:
         raise AssertionError("Expected missing URL environment variable to be rejected")
+
+
+def test_cohere_is_configured_but_disabled_by_default():
+    config = load_config("config/providers.yaml")
+    provider = config.providers["cohere"]
+    assert provider.base_url == "https://api.cohere.ai/compatibility/v1"
+    assert provider.api_key_env == "COHERE_API_KEY"
+    assert provider.model == "command-a-plus-05-2026"
+    assert provider.enabled is False
+    assert "cohere" in config.routing.fallback
