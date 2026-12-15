@@ -29,7 +29,14 @@ providers:
     api_key_env: SAMBANOVA_API_KEY
     model: Meta-Llama-3.3-70B-Instruct
     timeout_seconds: 90
+  mistral:
+    enabled: false
+    kind: openai_compatible
+    base_url: https://api.mistral.ai/openai/v1
+    api_key_env: MISTRAL_API_KEY
+    model: mistral-small-latest
+    timeout_seconds: 90
 
 routing:
   # Ordered fallback list. Only enabled providers with available credentials are used.
-  fallback: [ollama, groq, openrouter, sambanova]
+  fallback: [ollama, groq, openrouter, sambanova, mistral]
