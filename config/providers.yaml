@@ -1,0 +1,28 @@
+# Models and free-tier availability change. Verify provider documentation before use.
+# Never put API keys in this file; use environment variables.
+providers:
+  ollama:
+    enabled: true
+    kind: openai_compatible
+    base_url: http://127.0.0.1:11434/v1
+    api_key_env: OLLAMA_API_KEY
+    model: llama3.2
+    timeout_seconds: 90
+  groq:
+    enabled: false
+    kind: openai_compatible
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: llama-3.3-70b-versatile
+    timeout_seconds: 60
+  openrouter:
+    enabled: false
+    kind: openai_compatible
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    model: openai/gpt-oss-20b:free
+    timeout_seconds: 90
+
+routing:
+  # Ordered fallback list. Only enabled providers with available credentials are used.
+  fallback: [ollama, groq, openrouter]
