@@ -36,7 +36,7 @@ Keep Termux open while using the dashboard. Android may stop background processe
 - Do not change the bind address to `0.0.0.0` or expose the port publicly without authentication, HTTPS, rate limiting and a security review.
 - The dashboard stores provider keys in the browser's local storage on that phone. Anyone with access to the unlocked browser profile may be able to use them. Remove saved keys before sharing the device.
 - Hosted providers may charge money or change free-tier rules. Check current terms and pricing before sending requests.
-- Ollama requires a separate local Ollama installation/runtime and is not automatically installed by these steps. Android compatibility and performance depend on device capabilities.
+- Ollama is disabled by default and requires a separate local Ollama installation/runtime; it is not automatically installed by these steps. Android compatibility and performance depend on device capabilities.
 
 ## Enable a provider from the dashboard
 
