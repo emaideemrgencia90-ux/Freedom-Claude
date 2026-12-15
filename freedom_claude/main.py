@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from .config import load_config
+from .config import load_config, set_provider_enabled
 from .providers import ProviderError, chat_completion
 from .security import require_client_key
 
@@ -21,6 +21,10 @@ app = FastAPI(
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
 app.mount("/assets", StaticFiles(directory=DASHBOARD_DIR), name="assets")
+
+
+class ProviderEnabledRequest(BaseModel):
+    enabled: bool
 
 
 class ChatRequest(BaseModel):
@@ -58,6 +62,21 @@ async def provider_catalog() -> dict[str, Any]:
             for provider_id, provider in config.providers.items()
         ]
     }
+
+
+@app.post("/api/providers/{provider_id}/enabled", dependencies=[Depends(require_client_key)])
+async def update_provider_enabled(
+    provider_id: str, request: ProviderEnabledRequest
+) -> dict[str, Any]:
+    try:
+        config = set_provider_enabled(provider_id, request.enabled)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unknown provider ID") from exc
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail="Could not update provider configuration") from exc
+
+    provider = config.providers[provider_id]
+    return {"id": provider_id, "enabled": provider.enabled}
 
 
 @app.get("/v1/models", dependencies=[Depends(require_client_key)])
