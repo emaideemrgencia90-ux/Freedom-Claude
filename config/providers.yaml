@@ -22,7 +22,14 @@ providers:
     api_key_env: OPENROUTER_API_KEY
     model: openrouter/free
     timeout_seconds: 90
+  sambanova:
+    enabled: false
+    kind: openai_compatible
+    base_url: https://api.sambanova.ai/v1
+    api_key_env: SAMBANOVA_API_KEY
+    model: Meta-Llama-3.3-70B-Instruct
+    timeout_seconds: 90
 
 routing:
   # Ordered fallback list. Only enabled providers with available credentials are used.
-  fallback: [ollama, groq, openrouter]
+  fallback: [ollama, groq, openrouter, sambanova]
