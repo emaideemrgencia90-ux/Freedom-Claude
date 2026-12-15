@@ -43,7 +43,14 @@ providers:
     api_key_env: CLOUDFLARE_API_TOKEN
     model: "@cf/meta/llama-3.1-8b-instruct"
     timeout_seconds: 90
+  cohere:
+    enabled: false
+    kind: openai_compatible
+    base_url: https://api.cohere.ai/compatibility/v1
+    api_key_env: COHERE_API_KEY
+    model: command-a-plus-05-2026
+    timeout_seconds: 90
 
 routing:
   # Ordered fallback list. Only enabled providers with available credentials are used.
-  fallback: [ollama, groq, openrouter, sambanova, mistral, cloudflare]
+  fallback: [ollama, groq, openrouter, sambanova, mistral, cloudflare, cohere]
