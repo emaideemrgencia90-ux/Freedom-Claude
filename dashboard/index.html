@@ -39,7 +39,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 <section class="card">
 <h2>Adicionar provedor</h2>
 <label for="provider">Provedor</label><select id="provider">
-<option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="ollama">Ollama (local)</option>
+<option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="sambanova">SambaNova</option><option value="mistral">Mistral</option><option value="cloudflare">Cloudflare Workers AI</option><option value="ollama">Ollama (local)</option>
 </select>
 <label for="model">ID do modelo</label><input id="model" autocomplete="off" value="llama-3.3-70b-versatile" placeholder="ID exato do modelo">
 <label for="apiKey">Chave de API</label><input id="apiKey" type="password" autocomplete="off" placeholder="Cole sua chave aqui (Ollama pode ficar vazio)">
@@ -75,9 +75,12 @@ const $=id=>document.getElementById(id);
 const storeKey='freedomClaude.providers.v1';
 const gatewayStoreKey='freedomClaude.gatewayKey.v1';
 const catalog={
- groq:{model:'llama-3.3-70b-versatile',label:'Groq'},
- openrouter:{model:'openai/gpt-oss-20b:free',label:'OpenRouter'},
- ollama:{model:'llama3.2',label:'Ollama'}
+ groq:{model:'openai/gpt-oss-120b',label:'Groq'},
+ openrouter:{model:'openrouter/free',label:'OpenRouter'},
+ sambanova:{model:'Meta-Llama-3.3-70B-Instruct',label:'SambaNova'},
+ mistral:{model:'mistral-small-latest',label:'Mistral'},
+ cloudflare:{model:'@cf/meta/llama-3.1-8b-instruct',label:'Cloudflare Workers AI'},
+ ollama:{model:'llama3.2',label:'Ollama (local)'}
 };
 async function loadServerProviders(){
  const container=$('serverProviders');
