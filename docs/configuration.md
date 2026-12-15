@@ -8,6 +8,13 @@ Copy `.env.example` to `.env` and fill in only the keys for providers you use. T
 
 Ollama commonly runs locally without a hosted API key. Install and run Ollama separately, download a model using Ollama's own interface, and confirm that its OpenAI-compatible endpoint is available at the configured URL.
 
+## Configured hosted providers
+
+- **Groq** uses the OpenAI-compatible endpoint `https://api.groq.com/openai/v1`. The example model is `openai/gpt-oss-120b`; confirm current model availability and your account's limits in the [official Groq docs](https://console.groq.com/docs/openai) and [rate-limit reference](https://console.groq.com/docs/rate-limits).
+- **OpenRouter** uses `https://openrouter.ai/api/v1`. The example model `openrouter/free` asks OpenRouter to select an available free model. Free-model requests are rate-limited; the provider currently documents a 20 requests/minute and 50 requests/day limit for `:free` models. See the [official free-model guide](https://openrouter.ai/collections/free-models/).
+
+Both hosted providers are disabled by default. Add your own key in the mobile dashboard or local environment before enabling them. A free model or tier is not unlimited, guaranteed, or necessarily suitable for production. Check the provider's current terms and account dashboard before use.
+
 ## Multi-provider routing
 
 The gateway rotates the first-choice provider between requests using round-robin routing, then falls back through the remaining IDs in `routing.fallback` if a provider returns an error. Disabled providers are skipped. An explicit `X-Provider-ID` selection is never silently changed.
