@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from freedom_claude.main import app
+from freedom_claude.main import app, _candidate_order
 
 client = TestClient(app)
 
@@ -25,6 +25,7 @@ def test_provider_catalog_lists_configured_providers():
     assert response.status_code == 200
     ids = {item["id"] for item in response.json()["providers"]}
     assert {"ollama", "groq", "openrouter"} <= ids
+    assert all("base_url" not in item for item in response.json()["providers"])
 
 
 def test_gateway_key_is_required_when_configured(monkeypatch):
@@ -61,9 +62,9 @@ def test_disabled_provider_cannot_be_selected(monkeypatch):
 def test_provider_enabled_can_be_changed_from_api(tmp_path, monkeypatch):
     config_path = tmp_path / "providers.yaml"
     config_path.write_text(
-        "providers:\n  demo:\n    enabled: false\n    kind: openai_compatible\n"
-        "    base_url: https://example.invalid/v1\n    api_key_env: DEMO_KEY\n"
-        "    model: demo-model\n",
+        "providers:\\n  demo:\\n    enabled: false\\n    kind: openai_compatible\\n"
+        "    base_url: https://example.invalid/v1\\n    api_key_env: DEMO_KEY\\n"
+        "    model: demo-model\\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
@@ -81,7 +82,7 @@ def test_provider_enabled_can_be_changed_from_api(tmp_path, monkeypatch):
 
 def test_provider_toggle_rejects_unknown_id(tmp_path, monkeypatch):
     config_path = tmp_path / "providers.yaml"
-    config_path.write_text("providers: {}\n", encoding="utf-8")
+    config_path.write_text("providers: {}\\n", encoding="utf-8")
     monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
     monkeypatch.setenv("FREEDOM_API_KEY", "test-secret")
 
@@ -110,3 +111,10 @@ def test_provider_toggle_requires_gateway_secret_to_be_configured(monkeypatch):
     )
     assert response.status_code == 403
     assert "FREEDOM_API_KEY" in response.json()["detail"]
+
+
+def test_candidate_order_rotates_and_deduplicates():
+    first = _candidate_order(["groq", "openrouter", "groq"])
+    second = _candidate_order(["groq", "openrouter", "groq"])
+    assert first == ["groq", "openrouter"]
+    assert second == ["openrouter", "groq"]
