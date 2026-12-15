@@ -91,6 +91,8 @@ async def completions(
         provider = config.providers.get(x_provider_id)
         if provider is None:
             raise HTTPException(status_code=400, detail="Unknown provider ID")
+        if not provider.enabled:
+            raise HTTPException(status_code=403, detail="This provider is disabled in server configuration")
         try:
             return await chat_completion(
                 x_provider_id, provider, payload,
