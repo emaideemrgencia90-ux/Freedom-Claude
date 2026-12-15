@@ -66,7 +66,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const storeKey='freedomClaude.providers.v1';\nconst gatewayStoreKey='freedomClaude.gatewayKey.v1';
+const storeKey='freedomClaude.providers.v1';
+const gatewayStoreKey='freedomClaude.gatewayKey.v1';
 const catalog={
  groq:{model:'llama-3.3-70b-versatile',label:'Groq'},
  openrouter:{model:'openai/gpt-oss-20b:free',label:'OpenRouter'},
@@ -74,7 +75,8 @@ const catalog={
 };
 function read(){try{return JSON.parse(localStorage.getItem(storeKey)||'{}')}catch{return {}}}
 function write(data){localStorage.setItem(storeKey,JSON.stringify(data))}
-function current(){return {id:$('provider').value,model:$('model').value.trim(),key:$('apiKey').value.trim()}}\nfunction gatewayHeaders(extra={}){const key=$('gatewayKey').value.trim();return {...extra,...(key?{Authorization:'Bearer '+key}:{})}}
+function current(){return {id:$('provider').value,model:$('model').value.trim(),key:$('apiKey').value.trim()}}
+function gatewayHeaders(extra={}){const key=$('gatewayKey').value.trim();return {...extra,...(key?{Authorization:'Bearer '+key}:{})}}
 function status(id,msg,type=''){const el=$(id);el.textContent=msg;el.className='status '+type}
 function render(){const data=read(),keys=Object.keys(data);$('saved').innerHTML=keys.length?keys.map(id=>'<div class="provider"><div class="row"><strong>'+catalog[id].label+'</strong><span class="pill">Salvo neste aparelho</span></div><small>Modelo: '+escapeHtml(data[id].model)+' · Chave: '+(data[id].key?'armazenada':'não necessária/não informada')+'</small></div>').join(''):'<p class="sub">Nenhum provedor salvo.</p>'}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
