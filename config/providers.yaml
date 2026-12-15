@@ -1,5 +1,5 @@
 # Models and free-tier availability change. Verify provider documentation before use.
-# Never put API keys in this file; use environment variables.
+# Never put API keys or account IDs in this file; use environment variables.
 providers:
   ollama:
     enabled: true
@@ -36,7 +36,14 @@ providers:
     api_key_env: MISTRAL_API_KEY
     model: mistral-small-latest
     timeout_seconds: 90
+  cloudflare:
+    enabled: false
+    kind: openai_compatible
+    base_url: https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1
+    api_key_env: CLOUDFLARE_API_TOKEN
+    model: "@cf/meta/llama-3.1-8b-instruct"
+    timeout_seconds: 90
 
 routing:
   # Ordered fallback list. Only enabled providers with available credentials are used.
-  fallback: [ollama, groq, openrouter, sambanova, mistral]
+  fallback: [ollama, groq, openrouter, sambanova, mistral, cloudflare]
