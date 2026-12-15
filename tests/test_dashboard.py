@@ -67,9 +67,11 @@ def test_provider_enabled_can_be_changed_from_api(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
+    monkeypatch.setenv("FREEDOM_API_KEY", "test-secret")
 
     response = client.post(
         "/api/providers/demo/enabled",
+        headers={"Authorization": "Bearer test-secret"},
         json={"enabled": True},
     )
     assert response.status_code == 200
@@ -81,9 +83,11 @@ def test_provider_toggle_rejects_unknown_id(tmp_path, monkeypatch):
     config_path = tmp_path / "providers.yaml"
     config_path.write_text("providers: {}\n", encoding="utf-8")
     monkeypatch.setenv("FREEDOM_CONFIG", str(config_path))
+    monkeypatch.setenv("FREEDOM_API_KEY", "test-secret")
 
     response = client.post(
         "/api/providers/not-configured/enabled",
+        headers={"Authorization": "Bearer test-secret"},
         json={"enabled": True},
     )
     assert response.status_code == 404
