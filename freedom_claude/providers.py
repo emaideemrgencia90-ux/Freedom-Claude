@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import httpx
+
+from .config import ProviderConfig
+
+
+class ProviderError(RuntimeError):
+    pass
+
+
+async def chat_completion(
+    provider_id: str,
+    provider: ProviderConfig,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    if provider.kind != "openai_compatible":
+        raise ProviderError(f"Unsupported provider protocol: {provider.kind}")
+
+    api_key = os.getenv(provider.api_key_env, "").strip() if provider.api_key_env else ""
+    if provider.api_key_env and not api_key and provider_id != "ollama":
+        raise ProviderError(f"Missing credential environment variable: {provider.api_key_env}")
+
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    request_body = dict(payload)
+    request_body["model"] = payload.get("model") or provider.model
+    url = provider.base_url.rstrip("/") + "/chat/completions"
+
+    try:
+        async with httpx.AsyncClient(timeout=provider.timeout_seconds) as client:
+            response = await client.post(url, headers=headers, json=request_body)
+            response.raise_for_status()
+            data = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise ProviderError(f"{provider_id} request failed: {exc.__class__.__name__}") from exc
+
+    if not isinstance(data, dict) or "choices" not in data:
+        raise ProviderError(f"{provider_id} returned an unexpected response")
+    return data
