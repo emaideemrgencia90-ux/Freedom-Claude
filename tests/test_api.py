@@ -213,3 +213,37 @@ def test_automatic_routing_skips_disabled_providers(monkeypatch):
     )
     assert response.status_code == 200
     assert calls == ["backup"]
+
+
+def test_provider_model_discovery_requires_enabled_provider(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config(enabled=False))
+    response = request("GET", "/api/providers/groq/models")
+    assert response.status_code == 403
+
+
+def test_provider_model_discovery_returns_model_ids(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    captured = {}
+
+    async def fake_list_models(provider_id, provider, api_key_override=None):
+        captured["provider_id"] = provider_id
+        captured["key"] = api_key_override
+        return [{"id": "model-a", "object": "model"}, {"id": "model-b", "object": "model"}]
+
+    monkeypatch.setattr(main, "list_models", fake_list_models)
+    response = request(
+        "GET", "/api/providers/groq/models",
+        headers={"X-Provider-Key": "provider-secret"},
+    )
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["data"]] == ["model-a", "model-b"]
+    assert captured == {"provider_id": "groq", "key": "provider-secret"}
+
+
+def test_provider_model_discovery_rejects_unknown_provider(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    response = request("GET", "/api/providers/unknown/models")
+    assert response.status_code == 404
