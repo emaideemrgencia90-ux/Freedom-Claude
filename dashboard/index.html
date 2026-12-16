@@ -51,7 +51,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 <section class="card">
 <h2>Testar modelo</h2>
 <label for="prompt">Mensagem de teste</label><input id="prompt" value="Responda apenas: Freedom Claude conectado!">
-<div class="actions"><button id="test">Testar provedor</button></div>
+<p class="sub">O modo automático usa as chaves configuradas no ambiente do servidor. As chaves salvas apenas neste navegador são usadas no teste manual do provedor.</p><div class="actions"><button id="test">Testar provedor</button><button id="testAuto" class="secondary">Testar modo automático</button></div>
 <div id="testStatus" class="status">Escolha um provedor e salve a configuração primeiro.</div>
 </section>
 </div>
@@ -67,7 +67,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 </section>
 <section class="card">
 <h2>Próximos recursos</h2>
-<p class="sub">Esta primeira versão oferece configuração e teste de provedores. Depois entram seleção automática de modelos, fallback visual, histórico, instalação como aplicativo e integração compatível com clientes externos.</p>
+<p class="sub">O modo automático tenta o modelo padrão e, diante de falhas temporárias, descobre outros modelos compatíveis e tenta alternativas. O catálogo completo aparece em /v1/models. Cotas de cobrança esgotadas não são contornadas.</p>
 </section>
 <footer>Freedom Claude · Painel inicial · Nunca compartilhe suas chaves de API.</footer>
 </main>
@@ -124,6 +124,7 @@ $('save').onclick=()=>{const p=current();if(!p.model){status('saveStatus','Infor
 $('forget').onclick=()=>{const data=read();delete data[$('provider').value];write(data);$('apiKey').value='';render();status('saveStatus','Chave/configuração removida deste navegador.','good')};
 $('clearSecrets').onclick=()=>{const data=read();Object.keys(data).forEach(id=>{if(data[id]&&typeof data[id]==='object')delete data[id].key});write(data);localStorage.removeItem(gatewayStoreKey);$('gatewayKey').value='';$('apiKey').value='';render();status('serverStatus','Chaves removidas deste navegador. As configurações de modelos foram preservadas.','good')};
 $('checkServer').onclick=async()=>{try{const r=await fetch('/health');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();$('connection').textContent='Online';status('serverStatus','Gateway ativo · versão '+d.version,'good')}catch(e){$('connection').textContent='Offline';status('serverStatus','Não foi possível acessar o gateway. Verifique se ele está iniciado.','bad')}};
+$('testAuto').onclick=async()=>{status('testStatus','Testando seleção automática e rotação de modelos…');$('testAuto').disabled=true;try{const r=await fetch('/v1/chat/completions',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:'auto',messages:[{role:'user',content:$('prompt').value}],max_tokens:100})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Falha HTTP '+r.status);status('testStatus',data.choices?.[0]?.message?.content||'Resposta recebida pelo modo automático.','good')}catch(e){status('testStatus','Falha no modo automático: '+e.message+' · Confira as chaves configuradas no servidor.','bad')}finally{$('testAuto').disabled=false}};
 $('test').onclick=async()=>{const p=current(),saved=read()[p.id];if(!p.key&&p.id!=='ollama')p.key=saved?.key||'';if(!p.model)p.model=saved?.model||catalog[p.id].model;if(p.id!=='ollama'&&!p.key){status('testStatus','Salve ou informe a chave de API primeiro.','bad');return}status('testStatus','Enviando teste…');$('test').disabled=true;try{const r=await fetch('/v1/chat/completions',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json','X-Provider-ID':p.id,'X-Provider-Key':p.key,'X-Model':p.model}),body:JSON.stringify({messages:[{role:'user',content:$('prompt').value}],max_tokens:100})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Falha HTTP '+r.status);status('testStatus',data.choices?.[0]?.message?.content||'Resposta recebida.','good')}catch(e){status('testStatus','Falha: '+e.message,'bad')}finally{$('test').disabled=false}};
 $('model').value=catalog.groq.model;$('gatewayKey').value=localStorage.getItem(gatewayStoreKey)||'';$('gatewayKey').addEventListener('change',()=>{localStorage.setItem(gatewayStoreKey,$('gatewayKey').value.trim());loadServerProviders()});render();$('checkServer').click();loadServerProviders();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/assets/sw.js').catch(()=>{})}
