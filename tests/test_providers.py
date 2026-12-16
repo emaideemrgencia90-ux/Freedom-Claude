@@ -159,3 +159,19 @@ def test_list_models_rejects_invalid_catalog(monkeypatch):
     monkeypatch.setenv("TEST_PROVIDER_KEY", "catalog-secret")
     with pytest.raises(ProviderError, match="unexpected model catalog"):
         asyncio.run(list_models("sample", provider()))
+
+
+def test_payment_required_is_terminal_quota_error():
+    error = ProviderError("payment required", status_code=402)
+    assert error.quota_exhausted is True
+    assert error.safe_to_fallback is False
+
+
+def test_insufficient_quota_code_is_terminal_even_with_rate_limit_status():
+    error = ProviderError(
+        "quota exhausted",
+        status_code=429,
+        error_code="insufficient_quota",
+    )
+    assert error.quota_exhausted is True
+    assert error.safe_to_fallback is False
