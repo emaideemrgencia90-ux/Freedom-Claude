@@ -120,15 +120,22 @@ async def discover_provider_models(
 
 @app.get("/v1/models", dependencies=[Depends(require_client_key)])
 async def models() -> dict[str, Any]:
+    """Expose discovered model IDs, namespaced by provider."""
     config = load_config()
-    return {
-        "object": "list",
-        "data": [
-            {"id": provider.model, "object": "model", "owned_by": provider_id}
-            for provider_id, provider in config.providers.items()
-            if provider.enabled
-        ],
-    }
+    catalog: list[dict[str, str]] = []
+    for provider_id, provider in config.providers.items():
+        if not provider.enabled:
+            continue
+        try:
+            discovered = await list_models(provider_id, provider)
+            model_ids = [item["id"] for item in discovered if isinstance(item.get("id"), str)]
+        except ProviderError:
+            model_ids = []
+        if provider.model not in model_ids:
+            model_ids.insert(0, provider.model)
+        for model_id in dict.fromkeys(model_ids):
+            catalog.append({"id": provider_id + "/" + model_id, "object": "model", "owned_by": provider_id})
+    return {"object": "list", "data": catalog}
 
 
 @app.post("/v1/chat/completions", dependencies=[Depends(require_client_key)])
@@ -143,6 +150,16 @@ async def completions(
 
     config = load_config()
     payload = request.model_dump(exclude_none=True)
+
+    # Provider-prefixed model IDs from /v1/models select that provider and model.
+    if not x_provider_id:
+        requested = (x_model or payload.get("model") or "").strip()
+        if "/" in requested:
+            possible_provider, model_id = requested.split("/", 1)
+            if possible_provider in config.providers and model_id:
+                x_provider_id = possible_provider
+                x_model = model_id
+                payload["model"] = model_id
 
     # Explicit selection is honored exactly; it never silently switches providers.
     if x_provider_id:
