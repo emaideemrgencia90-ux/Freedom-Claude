@@ -137,3 +137,11 @@ Report these states separately.
 - Added regression test `test_generic_429_does_not_rotate_models_or_providers`.
 - GitHub Actions run #106 on commit `fdb9bb78204b0a4cead0e4dcc461b311ef7341e8` passed: 51 tests, 0 failures. Earlier intermediate runs #103 and #104 failed on the new regression expectation before the routing-loop fix; the final run #106 passed.
 - Official references checked: Cohere model catalog; Groq supported models page; OpenRouter free-model router; Mistral model catalog; Cloudflare Workers AI model catalog and deprecation notes. Provider live API requests have not been tested because no real API credentials were supplied.
+
+
+## Android launch preparation (2026-12-16)
+- Reviewed `docs/android.md`, `requirements.txt`, FastAPI routes, and dashboard controls.
+- Confirmed the dashboard has a server health check, provider enable/disable controls, model discovery, manual provider test, and automatic-mode test.
+- Updated `docs/android.md` with clearer Termux commands for Android: install Python/Git, clone once, install requirements, generate a random local gateway key, start Uvicorn bound to 127.0.0.1, and open the local dashboard.
+- Documentation commit: `b579a32202d3225b0e177d8f96d5986bcf20501d`.
+- Not yet run on the user's physical Galaxy A01. No provider API keys were supplied, and no live provider request was performed. The next step requires the user to run the local Termux commands on the phone; never request API keys in chat.
