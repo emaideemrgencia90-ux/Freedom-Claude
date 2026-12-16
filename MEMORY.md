@@ -47,7 +47,7 @@ The gateway exposes:
 - `GET /v1/models`
 - `POST /v1/chat/completions`
 
-The current API supports OpenAI-compatible, non-streaming chat completions and per-provider model discovery through `GET /api/providers/{provider_id}/models`. Streaming is not implemented. The gateway is not an Anthropic Messages API implementation.
+The current API supports OpenAI-compatible, non-streaming chat completions, per-provider model discovery, and dynamic provider-prefixed model catalogs at `GET /v1/models`. In automatic mode (`model: "auto"` or omitted), it tries a provider's configured model, then up to `FREEDOM_MAX_MODEL_ATTEMPTS` discovered alternatives after temporary/model-specific failures. Billing quota exhaustion and payment-required responses stop routing rather than switching providers. Streaming is not implemented. The gateway is not an Anthropic Messages API implementation.
 
 ## Provider inventory
 
@@ -97,13 +97,17 @@ Do not put real secrets in GitHub files or screenshots.
 - Corrected the provider catalog so Ollama is shown as not requiring an API key.
 - Expanded API/provider tests for key forwarding, routing fallback, disabled providers, and model discovery.
 - Replaced deprecated Starlette `TestClient` use in tests with HTTPX `ASGITransport` to remove its deprecation warning.
+- Added automatic model fallback: fetch each enabled provider's `/models` catalog after a temporary/model-specific failure and try alternate IDs (default maximum 10 per provider; configurable 1-50).
+- Added provider-prefixed IDs to `/v1/models`, such as `groq/model-id`, and routing of those IDs to the selected provider/model.
+- Added a mobile dashboard action to test automatic model selection; automatic mode uses server-side provider environment keys, while per-provider browser keys remain for manual tests.
+- Classified temporary HTTP/model errors separately from billing/quota exhaustion; HTTP 402 and known exhausted-credit/spend codes stop fallback.
 
 ## CI status at handoff
 
-- Earlier baseline commit `ba429b2bf23ca265ce19879bbe1aabb74a88dae9` passed 24 tests.
-- The expanded test run initially exposed three test failures (incorrect expected model ID, missing fake HTTP GET method, and shared round-robin test state); all were corrected.
-- Commit `40cd503cb617f1cece063e2a7cae2cea2faa35cf`: GitHub Actions run #77 passed, with 44 tests passing and no pytest deprecation warning.
-- Latest documentation/memory commit `3466edf61bc78a766772aeb8377e152b37fb8ef1`: GitHub Actions run #78 completed successfully.
+- Baseline commit `40cd503cb617f1cece063e2a7cae2cea2faa35cf`: run #77 passed with 44 tests.
+- Model-rotation commit `9fc5ada17400d0cce8b3027da549861743c19904`: run #90 passed (48 tests).
+- Documentation/configuration run #93 on commit `dc1ff9621d09369378bef3e5855514d03127d7f3`: completed successfully with 48 tests.
+- Latest commits `cb68a968e12db64f3bda7eea39289d7c257edded` and `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` add HTTP 402/terminal-quota classification and two tests. CI has not yet reported for the latest test commit; verify before claiming final pass.
 
 ## Next priorities
 
