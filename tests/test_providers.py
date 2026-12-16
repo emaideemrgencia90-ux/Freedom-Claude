@@ -11,6 +11,8 @@ class FakeResponse:
     def __init__(self, payload=None, status_code=200):
         self.payload = payload or {"choices": [{"message": {"content": "hello"}}]}
         self.status_code = status_code
+        self.headers = {}
+        self.is_error = status_code >= 400
 
     def raise_for_status(self):
         if self.status_code >= 400:
