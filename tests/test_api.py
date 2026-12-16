@@ -104,7 +104,7 @@ def test_models_lists_only_enabled_providers(monkeypatch):
     monkeypatch.setattr(main, "load_config", lambda: sample_config(enabled=False))
     response = request("GET", "/v1/models")
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()["data"]] == ["backup-model"]
+    assert [item["id"] for item in response.json()["data"]] == ["backup/backup-model"]
 
 
 def test_provider_catalog_marks_ollama_key_as_optional(monkeypatch):
@@ -247,3 +247,90 @@ def test_provider_model_discovery_rejects_unknown_provider(monkeypatch):
     monkeypatch.setattr(main, "load_config", lambda: sample_config())
     response = request("GET", "/api/providers/unknown/models")
     assert response.status_code == 404
+
+
+def test_automatic_mode_tries_discovered_models_after_temporary_limit(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    monkeypatch.setattr(main, "_routing_index", 0)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        calls.append((provider_id, model_override))
+        if provider_id == "groq" and model_override is None:
+            raise main.ProviderError("temporary rate limit", status_code=429, error_code="rate_limit_exceeded")
+        return {"choices": [{"message": {"content": "model fallback worked"}}]}
+
+    async def fake_list(provider_id, provider, api_key_override=None):
+        assert provider_id == "groq"
+        return [{"id": "test-model"}, {"id": "model-a"}, {"id": "model-b"}]
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    monkeypatch.setattr(main, "list_models", fake_list)
+    response = request(
+        "POST", "/v1/chat/completions",
+        json={"model": "auto", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert calls == [("groq", None), ("groq", "model-a")]
+
+
+def test_exhausted_billing_quota_does_not_rotate_to_another_provider(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    monkeypatch.setattr(main, "_routing_index", 0)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        calls.append(provider_id)
+        raise main.ProviderError(
+            "billing quota exhausted",
+            status_code=429,
+            error_code="insufficient_quota",
+        )
+
+    async def unexpected_list(*args, **kwargs):
+        raise AssertionError("Model discovery must not run after billing quota exhaustion")
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    monkeypatch.setattr(main, "list_models", unexpected_list)
+    response = request(
+        "POST", "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 503
+    assert calls == ["groq"]
+
+
+def test_v1_models_lists_provider_prefixed_discovered_models(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+
+    async def fake_list(provider_id, provider, api_key_override=None):
+        return [{"id": provider.model}, {"id": provider_id + "-extra"}]
+
+    monkeypatch.setattr(main, "list_models", fake_list)
+    response = request("GET", "/v1/models")
+    assert response.status_code == 200
+    ids = [item["id"] for item in response.json()["data"]]
+    assert "groq/test-model" in ids
+    assert "groq/groq-extra" in ids
+    assert "backup/backup-model" in ids
+
+
+def test_provider_prefixed_model_id_routes_to_matching_provider(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    captured = {}
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        captured.update(provider=provider_id, model=model_override, payload_model=payload.get("model"))
+        return {"choices": [{"message": {"content": "selected"}}]}
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    response = request(
+        "POST", "/v1/chat/completions",
+        json={"model": "groq/model-z", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert captured == {"provider": "groq", "model": "model-z", "payload_model": "model-z"}
