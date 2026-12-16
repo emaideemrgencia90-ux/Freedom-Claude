@@ -128,3 +128,12 @@ A provider is not "tested" merely because it appears in YAML or the dashboard. D
 - live tested: successfully called with authorized credentials against the real provider.
 
 Report these states separately.
+
+
+## Provider compatibility and rate-limit hardening (2026-12-16)
+- Verified Cohere's configured model ID `command-a-plus-05-2026` against Cohere's official model catalog; it is listed as Live and supports Chat.
+- Updated Cloudflare Workers AI example from deprecated `@cf/meta/llama-3.1-8b-instruct` to `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; documented that live availability and pricing must still be checked.
+- Tightened automatic routing: generic HTTP 429 now stops routing entirely, since it may be an account/provider-wide limit. Only explicitly model-specific 429 codes can trigger same-provider model alternatives. Non-fallback errors now break the provider loop rather than silently continuing to another provider.
+- Added regression test `test_generic_429_does_not_rotate_models_or_providers`.
+- GitHub Actions run #106 on commit `fdb9bb78204b0a4cead0e4dcc461b311ef7341e8` passed: 51 tests, 0 failures. Earlier intermediate runs #103 and #104 failed on the new regression expectation before the routing-loop fix; the final run #106 passed.
+- Official references checked: Cohere model catalog; Groq supported models page; OpenRouter free-model router; Mistral model catalog; Cloudflare Workers AI model catalog and deprecation notes. Provider live API requests have not been tested because no real API credentials were supplied.
