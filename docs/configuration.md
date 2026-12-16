@@ -4,7 +4,7 @@ Edit `config/providers.yaml` to enable providers and choose model IDs. Provider 
 
 ## Credentials
 
-Copy `.env.example` to `.env` and fill in only the keys for providers you use. The gateway reads the variable named by each provider's `api_key_env`. Never commit `.env`.
+Copy `.env.example` to `.env` and fill in only the keys for providers you use. At startup, the gateway automatically loads `.env` from the repository root; restart the server after changing it. Variables already exported in the shell take precedence over `.env`. The gateway reads the variable named by each provider's `api_key_env`. Never commit `.env`.
 
 Ollama commonly runs locally without a hosted API key. Install and run Ollama separately, download a model using Ollama's own interface, and confirm that its OpenAI-compatible endpoint is available at the configured URL.
 
@@ -16,7 +16,7 @@ Ollama commonly runs locally without a hosted API key. Install and run Ollama se
 - **Mistral** exposes an OpenAI-compatible Chat Completions endpoint at `https://api.mistral.ai/openai/v1`; the example model is `mistral-small-latest`. API access has separate billing and plan conditions; do not assume the consumer chat plan includes free API calls. Check the [official compatibility guide](https://docs.mistral.ai/inference/conversations/chat-completion) and [API pricing](https://docs.mistral.ai/inference/pricing) before enabling it.
 - **Cloudflare Workers AI** supports OpenAI-compatible Chat Completions at an account-specific URL. The project now expands `${CLOUDFLARE_ACCOUNT_ID}` from the server environment; set both `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The example model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. The previous `@cf/meta/llama-3.1-8b-instruct` model was deprecated; verify availability and pricing in the live catalog. Cloudflare documents a free allocation of 10,000 Neurons/day on Workers Free; usage beyond that requires a paid plan, and some models require paid billing. See the [official compatibility guide](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) and [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
-Hosted providers are disabled by default. Add your own credentials in the mobile dashboard or local environment before enabling them. Cloudflare additionally needs the account ID in the server environment. A free allocation is limited, not unlimited or guaranteed. Check current terms and account usage before use.
+Hosted providers are disabled by default. Add your own credentials in the mobile dashboard or local `.env` before enabling them. Cloudflare additionally needs the account ID in the server environment. A free allocation is limited, not unlimited or guaranteed. Check current terms and account usage before use.
 
 ## Multi-provider routing
 
