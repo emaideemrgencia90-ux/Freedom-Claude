@@ -210,9 +210,9 @@ async def completions(
             if exc.quota_exhausted:
                 break
             if not exc.safe_to_fallback:
-                continue
+                break
             if not exc.safe_to_try_another_model:
-                continue
+                break
 
         try:
             discovered = await list_models(provider_id, provider)
