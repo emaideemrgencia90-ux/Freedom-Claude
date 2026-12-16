@@ -42,14 +42,14 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
 ```
 
 ## Configuration
 
 Set provider credentials as environment variables. Never paste API keys into source files or commit a real `.env`.
 
-- `FREEDOM_API_KEY`: optional key clients must send as Bearer token.
+- `FREEDOM_API_KEY`: optional key clients must send as Bearer token. The app automatically loads `.env` from the repository root at startup; restart the server after changing it. The shell environment takes precedence over `.env`.
 - `DEFAULT_PROVIDER`: initial provider preference; round-robin rotates it with the fallback list.
 - Provider-specific keys are listed in `.env.example`.
 
