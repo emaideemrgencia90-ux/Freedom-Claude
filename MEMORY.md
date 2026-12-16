@@ -101,6 +101,7 @@ Do not put real secrets in GitHub files or screenshots.
 - Added provider-prefixed IDs to `/v1/models`, such as `groq/model-id`, and routing of those IDs to the selected provider/model.
 - Added a mobile dashboard action to test automatic model selection; automatic mode uses server-side provider environment keys, while per-provider browser keys remain for manual tests.
 - Classified temporary HTTP/model errors separately from billing/quota exhaustion; HTTP 402 and known exhausted-credit/spend codes stop fallback.
+- Tightened rate-limit behavior: generic HTTP 429 no longer triggers retries against other models on the same provider, because the limit may be account-wide. The gateway may continue to the next independently enabled provider; same-provider model rotation on 429 is allowed only for explicit model-specific error codes. Model-not-found and temporary server/network failures can still trigger model alternatives.
 
 ## CI status at handoff
 
@@ -108,7 +109,8 @@ Do not put real secrets in GitHub files or screenshots.
 - Model-rotation commit `9fc5ada17400d0cce8b3027da549861743c19904`: run #90 passed (48 tests).
 - Documentation/configuration run #93 on commit `dc1ff9621d09369378bef3e5855514d03127d7f3`: completed successfully with 48 tests.
 - Commits `cb68a968e12db64f3bda7eea39289d7c257edded` and `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` add HTTP 402/terminal-quota classification and two tests.
-- GitHub Actions run #95 on `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` passed: 50 tests, 0 failures. The following commit only updated this memory file; its CI run #96 was still in progress at handoff.
+- GitHub Actions run #95 on `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` passed: 50 tests, 0 failures.
+- Rate-limit safety fix commits: `1477d15a2d9d49590a876b2524153f897ffe0c60`, `654cd570326b51fa7d6f19703a936f2ca0d573c9`, and `a6c8179044013d656b0e4c33f51de90ff0a96650`. GitHub Actions run #100 was queued/in progress at the time this memory update was prepared; do not claim it passed until checked.
 
 ## Next priorities
 
