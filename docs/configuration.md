@@ -20,9 +20,11 @@ Hosted providers are disabled by default. Add your own credentials in the mobile
 
 ## Multi-provider routing
 
-The gateway rotates the first-choice provider between requests using round-robin routing, then falls back through the remaining IDs in `routing.fallback` if a provider returns an error. Disabled providers are skipped. An explicit `X-Provider-ID` selection is never silently changed.
+The gateway rotates the first-choice provider between requests using round-robin routing. In automatic mode (`model: "auto"` or no model), it tries each enabled provider's configured model first. If that fails with a temporary rate limit, temporary outage, or model-specific error, it fetches that provider's `/models` catalog and tries up to `FREEDOM_MAX_MODEL_ATTEMPTS` other model IDs (default 10, maximum 50) before moving to the next provider. Disabled providers are skipped. `GET /v1/models` exposes provider-prefixed IDs such as `groq/openai/gpt-oss-120b`; sending one selects that exact provider/model. An explicit `X-Provider-ID` selection is never silently changed.
 
-Round-robin distributes requests; it does **not** merge provider token quotas, guarantee a monthly token amount, or make a free tier unlimited. Each provider enforces its own limits, rate limits and model context window. A successful response from one provider may still be subject to that provider's own quota.
+**Important quota boundary:** temporary throttling and model overload can trigger fallback. An exhausted billing/credit quota or spend cap stops the request; the gateway does not switch providers to evade a provider's billing limits. The gateway does not combine provider quotas. The model catalog can include IDs that are not chat-capable; the gateway will skip models that return model/endpoint errors.
+
+Round-robin and model fallback distribute requests; they do **not** merge provider token quotas, guarantee a monthly token amount, or make a free tier unlimited. Each provider enforces its own limits, rate limits and model context window. A successful response from one provider may still be subject to that provider's own quota.
 
 Fallback can send prompts to another provider. Do not enable hosted fallbacks for confidential data unless you understand and accept each provider's data-handling terms. The public provider catalog intentionally omits internal base URLs.
 
