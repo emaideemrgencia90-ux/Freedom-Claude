@@ -104,7 +104,7 @@ def test_models_lists_only_enabled_providers(monkeypatch):
     monkeypatch.setattr(main, "load_config", lambda: sample_config(enabled=False))
     response = request("GET", "/v1/models")
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()["data"]] == ["backup"]
+    assert [item["id"] for item in response.json()["data"]] == ["backup-model"]
 
 
 def test_provider_catalog_marks_ollama_key_as_optional(monkeypatch):
