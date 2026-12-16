@@ -24,18 +24,21 @@ class ProviderError(RuntimeError):
         self.retry_after = retry_after
 
     @property
-    def safe_to_fallback(self) -> bool:
-        """Only transient/model-specific failures may trigger another model."""
-        if "Missing API key" in str(self) or "Unsupported provider protocol" in str(self):
-            return False
-        terminal_codes = {
+    def quota_exhausted(self) -> bool:
+        return self.error_code in {
             "insufficient_quota",
             "credit_balance_exhausted",
             "project_spend_limit_exceeded",
             "organization_spend_limit_exceeded",
             "billing_hard_limit_reached",
         }
-        if self.error_code in terminal_codes:
+
+    @property
+    def safe_to_fallback(self) -> bool:
+        """Only transient/model-specific failures may trigger another model."""
+        if self.quota_exhausted:
+            return False
+        if "Missing API key" in str(self) or "Unsupported provider protocol" in str(self):
             return False
         return self.status_code in {408, 404, 429, 500, 502, 503, 504} or self.status_code is None
 
