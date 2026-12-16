@@ -211,6 +211,8 @@ async def completions(
                 break
             if not exc.safe_to_fallback:
                 continue
+            if not exc.safe_to_try_another_model:
+                continue
 
         try:
             discovered = await list_models(provider_id, provider)
