@@ -265,7 +265,7 @@ def test_automatic_mode_tries_discovered_models_after_temporary_limit(monkeypatc
     async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
         calls.append((provider_id, model_override))
         if provider_id == "groq" and model_override is None:
-            raise main.ProviderError("temporary rate limit", status_code=429, error_code="rate_limit_exceeded")
+            raise main.ProviderError("model unavailable", status_code=404, error_code="model_not_found")
         return {"choices": [{"message": {"content": "model fallback worked"}}]}
 
     async def fake_list(provider_id, provider, api_key_override=None):
@@ -280,6 +280,37 @@ def test_automatic_mode_tries_discovered_models_after_temporary_limit(monkeypatc
     )
     assert response.status_code == 200
     assert calls == [("groq", None), ("groq", "model-a")]
+
+
+def test_generic_429_skips_same_provider_models_and_uses_next_provider(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    monkeypatch.setattr(main, "_routing_index", 0)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        calls.append((provider_id, model_override))
+        if provider_id == "groq":
+            raise main.ProviderError(
+                "account rate limit",
+                status_code=429,
+                error_code="rate_limit_exceeded",
+            )
+        return {"choices": [{"message": {"content": "backup provider works"}}]}
+
+    async def unexpected_list(provider_id, *args, **kwargs):
+        if provider_id == "groq":
+            raise AssertionError("A generic 429 must not trigger same-provider model rotation")
+        return []
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    monkeypatch.setattr(main, "list_models", unexpected_list)
+    response = request(
+        "POST", "/v1/chat/completions",
+        json={"model": "auto", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert calls == [("groq", None), ("backup", None)]
 
 
 def test_exhausted_billing_quota_does_not_rotate_to_another_provider(monkeypatch):
