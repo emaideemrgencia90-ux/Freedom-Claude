@@ -2,31 +2,34 @@
 
 This is a developer-oriented setup using Termux. It does not require a PC, but the gateway must remain running while you use the dashboard.
 
-1. Install Termux from its official F-Droid or GitHub distribution. Avoid unofficial repackaged APKs.
+1. Install Termux only from its official F-Droid or GitHub project distribution. Avoid unofficial repackaged APKs.
 2. Open Termux and update packages:
    ```sh
-   pkg update && pkg upgrade
-   pkg install python git
+   pkg update && pkg upgrade -y
+   pkg install python git -y
    ```
-3. Clone the repository:
+3. Clone the repository (run this only once):
    ```sh
    git clone https://github.com/emaideemrgencia90-ux/Freedom-Claude.git
    cd Freedom-Claude
    ```
+   If the folder already exists, use `cd Freedom-Claude` instead of cloning again.
 4. Install dependencies:
    ```sh
-   pip install -r requirements.txt
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
    ```
-5. Configure a gateway password before enabling provider controls:
+5. Create a private gateway key in Termux. This command generates and displays a random key locally:
    ```sh
-   export FREEDOM_API_KEY="crie-uma-chave-longa-e-unica"
+   export FREEDOM_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+   echo "$FREEDOM_API_KEY"
    ```
-   Use the same value in the dashboard field **Chave do gateway**. Do not commit this value or share it.
-7. Start the local gateway:
+   Copy it into a private note temporarily, then enter the same value in the dashboard field **Chave do gateway**. Never put it in GitHub or send it in chat.
+6. Start the local gateway:
    ```sh
-   uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
+   python -m uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
    ```
-8. Open Chrome or another browser on the same phone and visit `http://127.0.0.1:8000/`.
+7. While Termux is running, open Chrome on the same phone and visit `http://127.0.0.1:8000/`. Press **Testar servidor** first; then configure one provider and use **Testar provedor**.
 
 Keep Termux open while using the dashboard. Android may stop background processes to save battery; battery-optimization settings can affect reliability.
 
