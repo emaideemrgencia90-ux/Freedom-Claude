@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from freedom_claude.config import ProviderConfig
-from freedom_claude.providers import ProviderError, chat_completion
+from freedom_claude.providers import ProviderError, chat_completion, list_models
 
 
 class FakeResponse:
@@ -117,3 +117,39 @@ def test_unexpected_provider_payload_is_rejected(monkeypatch):
             "sample", provider(),
             {"messages": [{"role": "user", "content": "hi"}]},
         ))
+
+
+def test_list_models_uses_provider_key_and_filters_invalid_entries(monkeypatch):
+    class ModelsClient(FakeClient):
+        async def get(self, url, headers):
+            self.request_args = {"url": url, "headers": headers}
+            return FakeResponse(payload={
+                "data": [
+                    {"id": "model-a", "object": "model"},
+                    {"id": "model-b"},
+                    {"name": "missing-id"},
+                    "invalid",
+                ]
+            })
+
+    fake = ModelsClient()
+    monkeypatch.setattr("freedom_claude.providers.httpx.AsyncClient", lambda **kwargs: fake)
+    monkeypatch.setenv("TEST_PROVIDER_KEY", "catalog-secret")
+    result = asyncio.run(list_models("sample", provider()))
+    assert [item["id"] for item in result] == ["model-a", "model-b"]
+    assert fake.request_args["url"] == "https://provider.example/v1/models"
+    assert fake.request_args["headers"]["Authorization"] == "Bearer catalog-secret"
+
+
+def test_list_models_rejects_missing_key(monkeypatch):
+    monkeypatch.delenv("TEST_PROVIDER_KEY", raising=False)
+    with pytest.raises(ProviderError, match="Missing API key"):
+        asyncio.run(list_models("sample", provider()))
+
+
+def test_list_models_rejects_invalid_catalog(monkeypatch):
+    fake = FakeClient(response=FakeResponse(payload={"models": []}))
+    monkeypatch.setattr("freedom_claude.providers.httpx.AsyncClient", lambda **kwargs: fake)
+    monkeypatch.setenv("TEST_PROVIDER_KEY", "catalog-secret")
+    with pytest.raises(ProviderError, match="unexpected model catalog"):
+        asyncio.run(list_models("sample", provider()))
