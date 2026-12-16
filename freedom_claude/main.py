@@ -190,6 +190,8 @@ async def completions(
             )
         except ProviderError as exc:
             last_error = str(exc)
+            if exc.quota_exhausted:
+                break
             if not exc.safe_to_fallback:
                 continue
 
@@ -201,7 +203,7 @@ async def completions(
 
         model_ids = [item["id"] for item in discovered if isinstance(item.get("id"), str)]
         preferred = provider.model if auto_model else requested_model
-        ordered_models = [preferred] + [mid for mid in model_ids if mid != preferred]
+        ordered_models = [mid for mid in model_ids if mid != preferred]
         for model_id in ordered_models[:max_model_attempts]:
             if not model_id:
                 continue
@@ -211,7 +213,7 @@ async def completions(
                 )
             except ProviderError as exc:
                 last_error = str(exc)
-                if not exc.safe_to_fallback:
+                if exc.quota_exhausted or not exc.safe_to_fallback:
                     break
 
 
