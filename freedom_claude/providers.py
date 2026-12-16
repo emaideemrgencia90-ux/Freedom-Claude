@@ -10,7 +10,32 @@ from .config import ProviderConfig
 
 
 class ProviderError(RuntimeError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        error_code: str | None = None,
+        retry_after: str | None = None,
+    ):
+        super().__init__(message)
+        self.status_code = status_code
+        self.error_code = error_code
+        self.retry_after = retry_after
+
+    @property
+    def safe_to_fallback(self) -> bool:
+        """Only transient/model-specific failures may trigger another model."""
+        terminal_codes = {
+            "insufficient_quota",
+            "credit_balance_exhausted",
+            "project_spend_limit_exceeded",
+            "organization_spend_limit_exceeded",
+            "billing_hard_limit_reached",
+        }
+        if self.error_code in terminal_codes:
+            return False
+        return self.status_code in {408, 404, 429, 500, 502, 503, 504} or self.status_code is None
 
 
 def resolve_base_url(provider: ProviderConfig) -> str:
@@ -19,6 +44,32 @@ def resolve_base_url(provider: ProviderConfig) -> str:
     if re.search(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?", base_url):
         raise ProviderError("A required environment variable in the provider URL is missing")
     return base_url.rstrip("/")
+
+
+def _error_details(response: httpx.Response) -> tuple[str | None, str | None]:
+    try:
+        body = response.json()
+    except ValueError:
+        return None, None
+    if not isinstance(body, dict):
+        return None, None
+    error = body.get("error", body)
+    if not isinstance(error, dict):
+        return None, None
+    code = error.get("code") or error.get("type")
+    message = error.get("message")
+    return (str(code) if code is not None else None,
+            str(message) if message is not None else None)
+
+
+def _raise_http_error(provider_id: str, response: httpx.Response, action: str) -> None:
+    code, _ = _error_details(response)
+    raise ProviderError(
+        f"{provider_id} returned HTTP {response.status_code} during {action}.",
+        status_code=response.status_code,
+        error_code=code,
+        retry_after=response.headers.get("Retry-After"),
+    )
 
 
 async def chat_completion(
@@ -48,13 +99,15 @@ async def chat_completion(
     try:
         async with httpx.AsyncClient(timeout=provider.timeout_seconds) as client:
             response = await client.post(url, headers=headers, json=request_body)
-            response.raise_for_status()
+            if response.is_error:
+                _raise_http_error(provider_id, response, "chat completion")
             data = response.json()
-    except httpx.HTTPStatusError as exc:
-        status = exc.response.status_code
-        raise ProviderError(f"{provider_id} returned HTTP {status}. Check the model, key and provider limits.") from exc
+    except ProviderError:
+        raise
     except (httpx.HTTPError, ValueError) as exc:
-        raise ProviderError(f"{provider_id} request failed: {exc.__class__.__name__}") from exc
+        raise ProviderError(
+            f"{provider_id} request failed: {exc.__class__.__name__}"
+        ) from exc
 
     if not isinstance(data, dict) or "choices" not in data:
         raise ProviderError(f"{provider_id} returned an unexpected response")
@@ -66,7 +119,7 @@ async def list_models(
     provider: ProviderConfig,
     api_key_override: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Fetch the model catalog from an OpenAI-compatible provider."""
+    """Fetch all model IDs exposed by an OpenAI-compatible provider."""
     if provider.kind != "openai_compatible":
         raise ProviderError(f"Unsupported provider protocol: {provider.kind}")
 
@@ -84,12 +137,11 @@ async def list_models(
     try:
         async with httpx.AsyncClient(timeout=provider.timeout_seconds) as client:
             response = await client.get(url, headers=headers)
-            response.raise_for_status()
+            if response.is_error:
+                _raise_http_error(provider_id, response, "model discovery")
             data = response.json()
-    except httpx.HTTPStatusError as exc:
-        raise ProviderError(
-            f"{provider_id} returned HTTP {exc.response.status_code} while listing models."
-        ) from exc
+    except ProviderError:
+        raise
     except (httpx.HTTPError, ValueError) as exc:
         raise ProviderError(
             f"{provider_id} model listing failed: {exc.__class__.__name__}"
