@@ -166,18 +166,54 @@ async def completions(
         candidates = list(config.providers)
     last_error: str | None = None
     attempted = False
+    requested_model = (x_model or payload.get("model") or "").strip()
+    auto_model = not requested_model or requested_model.lower() == "auto"
+    if auto_model:
+        payload.pop("model", None)
+    try:
+        max_model_attempts = max(1, min(50, int(os.getenv("FREEDOM_MAX_MODEL_ATTEMPTS", "10"))))
+    except ValueError:
+        max_model_attempts = 10
 
-    # Rotate first choice across requests; failures still fall through to the
-    # remaining providers. Actual provider quotas remain separate.
+    # Automatic mode tries each provider's configured model first. If the
+    # failure is temporary/model-specific, discover that provider's real
+    # catalog and try additional model IDs, bounded to avoid request storms.
     for provider_id in _candidate_order(candidates):
         provider = config.providers.get(provider_id)
         if provider is None or not provider.enabled:
             continue
         attempted = True
+        first_model = None if auto_model else requested_model
         try:
-            return await chat_completion(provider_id, provider, payload)
+            return await chat_completion(
+                provider_id, provider, payload, model_override=first_model
+            )
         except ProviderError as exc:
             last_error = str(exc)
+            if not exc.safe_to_fallback:
+                continue
+
+        try:
+            discovered = await list_models(provider_id, provider)
+        except ProviderError as exc:
+            last_error = f"{last_error} Model discovery unavailable: {exc}"
+            continue
+
+        model_ids = [item["id"] for item in discovered if isinstance(item.get("id"), str)]
+        preferred = provider.model if auto_model else requested_model
+        ordered_models = [preferred] + [mid for mid in model_ids if mid != preferred]
+        for model_id in ordered_models[:max_model_attempts]:
+            if not model_id:
+                continue
+            try:
+                return await chat_completion(
+                    provider_id, provider, payload, model_override=model_id
+                )
+            except ProviderError as exc:
+                last_error = str(exc)
+                if not exc.safe_to_fallback:
+                    break
+
 
     detail = last_error or (
         "No enabled provider is configured." if not attempted
