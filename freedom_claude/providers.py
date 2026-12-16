@@ -31,7 +31,11 @@ class ProviderError(RuntimeError):
             "project_spend_limit_exceeded",
             "organization_spend_limit_exceeded",
             "billing_hard_limit_reached",
-        }
+            "quota_exceeded",
+            "payment_required",
+            "billing_not_active",
+            "account_deactivated",
+        } or self.status_code == 402
 
     @property
     def safe_to_fallback(self) -> bool:
