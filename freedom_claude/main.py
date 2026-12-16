@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import load_config, set_provider_enabled
-from .providers import ProviderError, chat_completion
+from .providers import ProviderError, chat_completion, list_models
 from .security import require_client_key
 
 app = FastAPI(
@@ -98,6 +98,24 @@ async def update_provider_enabled(
 
     provider = config.providers[provider_id]
     return {"id": provider_id, "enabled": provider.enabled}
+
+
+@app.get("/api/providers/{provider_id}/models", dependencies=[Depends(require_client_key)])
+async def discover_provider_models(
+    provider_id: str,
+    x_provider_key: str | None = Header(default=None),
+) -> dict[str, Any]:
+    config = load_config()
+    provider = config.providers.get(provider_id)
+    if provider is None:
+        raise HTTPException(status_code=404, detail="Unknown provider ID")
+    if not provider.enabled:
+        raise HTTPException(status_code=403, detail="This provider is disabled in server configuration")
+    try:
+        models = await list_models(provider_id, provider, api_key_override=x_provider_key)
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"provider": provider_id, "data": models}
 
 
 @app.get("/v1/models", dependencies=[Depends(require_client_key)])
