@@ -22,11 +22,11 @@ This is a developer-oriented setup using Termux. It does not require a PC, but t
    export FREEDOM_API_KEY="crie-uma-chave-longa-e-unica"
    ```
    Use the same value in the dashboard field **Chave do gateway**. Do not commit this value or share it.
-6. Start the local gateway:
+7. Start the local gateway:
    ```sh
    uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
    ```
-6. Open Chrome or another browser on the same phone and visit `http://127.0.0.1:8000/`.
+8. Open Chrome or another browser on the same phone and visit `http://127.0.0.1:8000/`.
 
 Keep Termux open while using the dashboard. Android may stop background processes to save battery; battery-optimization settings can affect reliability.
 
@@ -40,6 +40,6 @@ Keep Termux open while using the dashboard. Android may stop background processe
 
 ## Enable a provider from the dashboard
 
-Providers are disabled by default. After setting `FREEDOM_API_KEY` and starting the gateway, enter that same gateway key in the dashboard. The **Provedores disponíveis no servidor** section lets you activate or deactivate providers already listed in `config/providers.yaml`; no YAML editing or restart is required. The endpoint changes only the provider `enabled` flag and refuses unknown provider IDs. Then select the provider, enter its model ID and provider API key, and save/test it. The gateway key and provider API key are different.
+Providers are disabled by default. After setting `FREEDOM_API_KEY` and starting the gateway, enter that same gateway key in the dashboard. The **Provedores disponíveis no servidor** section lets you activate or deactivate providers already listed in `config/providers.yaml`; no YAML editing or restart is required. The endpoint changes only the provider `enabled` flag and refuses unknown provider IDs. Then select the provider and enter its provider API key. Use **Buscar modelos disponíveis** to retrieve model IDs when the provider supports the OpenAI-compatible `/models` endpoint; otherwise enter the exact model ID from the provider's official documentation. Save/test the configuration. The gateway key and provider API key are different.
 
 The dashboard sends the provider key only to the local gateway in a request header. It stores the key in the browser's local storage on that phone; do not use this on a shared device. Provider keys and gateway keys are different: the provider key authorizes model usage, while `FREEDOM_API_KEY` protects access to your local gateway.
