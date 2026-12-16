@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import load_config, set_provider_enabled
@@ -20,7 +21,12 @@ app = FastAPI(
     description="Mobile-first, local-first AI gateway for configured providers.",
 )
 
-DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# Load local secrets/configuration before any route reads os.environ.
+# Existing process environment variables take precedence over .env values.
+load_dotenv(PROJECT_ROOT / ".env", override=False)
+
+DASHBOARD_DIR = PROJECT_ROOT / "dashboard"
 app.mount("/assets", StaticFiles(directory=DASHBOARD_DIR), name="assets")
 
 # Process-local round-robin state. This balances requests, not token quotas.
