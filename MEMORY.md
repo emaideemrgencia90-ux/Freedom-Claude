@@ -107,7 +107,8 @@ Do not put real secrets in GitHub files or screenshots.
 - Baseline commit `40cd503cb617f1cece063e2a7cae2cea2faa35cf`: run #77 passed with 44 tests.
 - Model-rotation commit `9fc5ada17400d0cce8b3027da549861743c19904`: run #90 passed (48 tests).
 - Documentation/configuration run #93 on commit `dc1ff9621d09369378bef3e5855514d03127d7f3`: completed successfully with 48 tests.
-- Latest commits `cb68a968e12db64f3bda7eea39289d7c257edded` and `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` add HTTP 402/terminal-quota classification and two tests. CI has not yet reported for the latest test commit; verify before claiming final pass.
+- Commits `cb68a968e12db64f3bda7eea39289d7c257edded` and `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` add HTTP 402/terminal-quota classification and two tests.
+- GitHub Actions run #95 on `d24b9f5107925f0a4e1a66e6e6cd963e85b47c62` passed: 50 tests, 0 failures. The following commit only updated this memory file; its CI run #96 was still in progress at handoff.
 
 ## Next priorities
 
