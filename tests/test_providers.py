@@ -37,6 +37,10 @@ class FakeClient:
         self.request_args = {"url": url, "headers": headers, "json": json}
         return self.response
 
+    async def get(self, url, headers):
+        self.request_args = {"url": url, "headers": headers}
+        return self.response
+
 
 def provider(**overrides):
     values = {
