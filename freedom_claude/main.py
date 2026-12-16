@@ -16,7 +16,7 @@ from .security import require_client_key
 
 app = FastAPI(
     title="Freedom Claude",
-    version="0.3.0",
+    version="0.4.0",
     description="Mobile-first, local-first AI gateway for configured providers.",
 )
 
@@ -60,7 +60,7 @@ async def dashboard() -> FileResponse:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "freedom-claude", "version": "0.3.0"}
+    return {"status": "ok", "service": "freedom-claude", "version": "0.4.0"}
 
 
 @app.get("/api/providers", dependencies=[Depends(require_client_key)])
