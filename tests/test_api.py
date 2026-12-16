@@ -102,6 +102,9 @@ def test_explicit_unknown_provider_is_rejected(monkeypatch):
 def test_models_lists_only_enabled_providers(monkeypatch):
     monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
     monkeypatch.setattr(main, "load_config", lambda: sample_config(enabled=False))
+    async def no_models(*args, **kwargs):
+        return []
+    monkeypatch.setattr(main, "list_models", no_models)
     response = request("GET", "/v1/models")
     assert response.status_code == 200
     assert [item["id"] for item in response.json()["data"]] == ["backup/backup-model"]
@@ -186,6 +189,10 @@ def test_automatic_routing_falls_back_after_provider_error(monkeypatch):
             raise main.ProviderError("simulated provider outage")
         return {"choices": [{"message": {"content": "backup works"}}]}
 
+    async def no_models(*args, **kwargs):
+        return []
+
+    monkeypatch.setattr(main, "list_models", no_models)
     monkeypatch.setattr(main, "chat_completion", fake_chat)
     response = request(
         "POST", "/v1/chat/completions",
