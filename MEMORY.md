@@ -1,6 +1,6 @@
 # Freedom Claude — Project Memory
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 This file is the persistent project handoff for Claude and other coding assistants. Read it before making changes. Update it whenever architecture, status, provider configuration, security behavior, or project priorities change.
 
@@ -42,11 +42,12 @@ The project is a gateway and dashboard. It is not a way to bypass subscriptions,
 The gateway exposes:
 - `GET /health`
 - `GET /api/providers`
+- `GET /api/providers/{provider_id}/models` (fetches the provider's OpenAI-compatible model catalog)
 - `POST /api/providers/{provider_id}/enabled`
 - `GET /v1/models`
 - `POST /v1/chat/completions`
 
-The current API supports OpenAI-compatible, non-streaming chat completions. Streaming is not implemented. The gateway is not an Anthropic Messages API implementation.
+The current API supports OpenAI-compatible, non-streaming chat completions and per-provider model discovery through `GET /api/providers/{provider_id}/models`. Streaming is not implemented. The gateway is not an Anthropic Messages API implementation.
 
 ## Provider inventory
 
@@ -92,21 +93,24 @@ Do not put real secrets in GitHub files or screenshots.
 - Updated the mobile dashboard selector to include all seven configured providers and aligned default Groq/OpenRouter model values with the server config.
 - Disabled Ollama by default and updated the Android documentation and tests to reflect that it requires a separate runtime.
 - Added this persistent project memory file.
+- Added provider model discovery to the backend and a mobile dashboard button to retrieve model IDs.
+- Corrected the provider catalog so Ollama is shown as not requiring an API key.
+- Expanded API/provider tests for key forwarding, routing fallback, disabled providers, and model discovery.
+- Replaced deprecated Starlette `TestClient` use in tests with HTTPX `ASGITransport` to remove its deprecation warning.
 
 ## CI status at handoff
 
-- Commit `1601eb87d1e7577ae261c3c0c79a79158215f2c3`: GitHub Actions run completed successfully; pytest job and all workflow steps succeeded.
-- Subsequent commits updated the dashboard, disabled Ollama by default, and added Cohere. The latest observed commit in this work batch is `a699a30a0125ce1563e3573e02c91cd86dae3489`.
-- GitHub Actions had not yet returned a run for the latest commit when this memory was written. Re-check the workflow before claiming the newest changes passed CI.
+- Earlier baseline commit `ba429b2bf23ca265ce19879bbe1aabb74a88dae9` passed 24 tests.
+- The expanded test run for commit `4c8547f28dec2b856c571865ac90ae63b815c41e` exposed three test failures; the failures were in a wrong expected model ID, a missing fake HTTP GET method, and shared round-robin state in a test.
+- Those three issues have been corrected in subsequent commits. The latest commit is `40cd503cb617f1cece063e2a7cae2cea2faa35cf`; CI has not yet returned a run for it. Do not claim the expanded suite passes until a successful run is visible.
 
 ## Next priorities
 
-1. Re-check GitHub Actions for the latest commit and inspect failures if any.
-2. Review dashboard/server consistency and add automated API tests for provider activation, authentication, and explicit provider selection.
-3. Build a safe per-provider connection diagnostic that distinguishes invalid credentials, unavailable models, rate limits, and network errors without leaking secrets.
-4. Verify provider endpoints and model IDs against official documentation. Add providers only when their API compatibility, auth, model identifier, and pricing/eligibility behavior are understood.
-5. Consider an Anthropic Messages API adapter only as a legitimate integration using the user's own authorized Anthropic credentials. Never emulate or bypass Claude authentication.
-6. Keep the mobile dashboard easy to use on a small Android screen.
+1. Re-check GitHub Actions for the latest commit and inspect any remaining failures.
+2. Add a real provider connection diagnostic and distinguish invalid credentials, unavailable models, rate limits, and network errors without leaking secrets.
+3. Verify provider endpoints and model IDs against official documentation; no provider has been live-tested without authorized credentials.
+4. Decide whether a full Anthropic Messages API adapter is in scope; it requires protocol coverage and dedicated compatibility tests, not a superficial route alias.
+5. Complete a hands-on Android browser/PWA check with the user.
 
 ## Definition of done
 
