@@ -230,7 +230,9 @@ async def completions(
                 )
             except ProviderError as exc:
                 last_error = str(exc)
-                if exc.quota_exhausted or not exc.safe_to_fallback:
+                if exc.quota_exhausted:
+                    raise HTTPException(status_code=503, detail=str(exc)) from exc
+                if not exc.safe_to_fallback:
                     break
 
 
