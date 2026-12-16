@@ -57,7 +57,9 @@ class ProviderError(RuntimeError):
             return False
         if "Missing API key" in str(self) or "Unsupported provider protocol" in str(self):
             return False
-        return self.status_code in {408, 404, 429, 500, 502, 503, 504} or self.status_code is None
+        if self.status_code == 429:
+            return self.safe_to_try_another_model
+        return self.status_code in {408, 404, 500, 502, 503, 504} or self.status_code is None
 
 
 def resolve_base_url(provider: ProviderConfig) -> str:
