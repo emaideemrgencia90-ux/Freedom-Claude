@@ -101,8 +101,9 @@ Do not put real secrets in GitHub files or screenshots.
 ## CI status at handoff
 
 - Earlier baseline commit `ba429b2bf23ca265ce19879bbe1aabb74a88dae9` passed 24 tests.
-- The expanded test run for commit `4c8547f28dec2b856c571865ac90ae63b815c41e` exposed three test failures; the failures were in a wrong expected model ID, a missing fake HTTP GET method, and shared round-robin state in a test.
-- Those three issues have been corrected in subsequent commits. The latest commit is `40cd503cb617f1cece063e2a7cae2cea2faa35cf`; CI has not yet returned a run for it. Do not claim the expanded suite passes until a successful run is visible.
+- The expanded test run initially exposed three test failures (incorrect expected model ID, missing fake HTTP GET method, and shared round-robin test state); all were corrected.
+- Commit `40cd503cb617f1cece063e2a7cae2cea2faa35cf`: GitHub Actions run #77 passed, with 44 tests passing and no pytest deprecation warning.
+- Latest documentation/memory commit `3466edf61bc78a766772aeb8377e152b37fb8ef1`: GitHub Actions run #78 completed successfully.
 
 ## Next priorities
 
