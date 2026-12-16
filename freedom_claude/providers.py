@@ -26,6 +26,8 @@ class ProviderError(RuntimeError):
     @property
     def safe_to_fallback(self) -> bool:
         """Only transient/model-specific failures may trigger another model."""
+        if "Missing API key" in str(self) or "Unsupported provider protocol" in str(self):
+            return False
         terminal_codes = {
             "insufficient_quota",
             "credit_balance_exhausted",
