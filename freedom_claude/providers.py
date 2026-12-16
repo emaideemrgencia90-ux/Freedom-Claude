@@ -38,6 +38,19 @@ class ProviderError(RuntimeError):
         } or self.status_code == 402
 
     @property
+    def safe_to_try_another_model(self) -> bool:
+        """Do not switch models on a generic 429; it may be account-wide."""
+        if self.quota_exhausted:
+            return False
+        if self.status_code == 429:
+            return self.error_code in {
+                "model_rate_limit_exceeded",
+                "rate_limit_exceeded_per_model",
+                "model_capacity_exceeded",
+            }
+        return self.status_code in {404, 408, 500, 502, 503, 504} or self.status_code is None
+
+    @property
     def safe_to_fallback(self) -> bool:
         """Only transient/model-specific failures may trigger another model."""
         if self.quota_exhausted:
