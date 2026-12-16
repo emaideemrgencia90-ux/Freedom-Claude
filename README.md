@@ -11,7 +11,9 @@ Freedom Claude centralizes model-provider configuration, request distribution, h
 - Supports Ollama when its OpenAI-compatible endpoint is enabled.
 - Keeps provider keys in environment variables, never in Git.
 - Provides health and model-list endpoints.
-- Rotates first-choice requests across enabled providers and falls back on provider errors.
+- Discovers all model IDs exposed by enabled providers and publishes provider-prefixed IDs at `GET /v1/models`.
+- In automatic mode (`model: "auto"` or no model), tries the configured model first, then up to 10 discovered alternatives after temporary/model-specific errors.
+- Stops automatic routing when the provider reports an exhausted billing quota; it does not hop providers to evade billing limits.
 - Includes a mobile dashboard and automated tests.
 
 ## Important compatibility boundary
@@ -23,7 +25,7 @@ Freedom Claude centralizes model-provider configuration, request distribution, h
 
 The project can distribute requests across multiple independently configured providers. It cannot create tokens, combine separate provider quotas into one guaranteed allowance, or promise 22.2 billion tokens per month. Actual throughput depends on the accounts, model limits, rate limits, billing policies and availability of each provider. A provider's free tier can change at any time.
 
-Round-robin routing spreads first-choice requests across configured providers; if one fails, the gateway tries the other configured providers. Explicit provider selection is respected and never silently rerouted. See [configuration](docs/configuration.md).
+Automatic routing rotates enabled providers and model alternatives only for temporary/model-specific failures. Billing quota exhaustion stops the request. Explicit provider selection is respected and never silently rerouted. See [configuration](docs/configuration.md).
 
 ## Mobile dashboard
 
@@ -54,7 +56,7 @@ Set provider credentials as environment variables. Never paste API keys into sou
 ## API
 
 - `GET /health` — gateway status.
-- `GET /v1/models` — enabled gateway model IDs.
+- `GET /v1/models` — dynamically discovered, provider-prefixed model IDs.
 - `GET /api/providers/{provider_id}/models` — discover model IDs exposed by an enabled provider (requires that provider's key when applicable).
 - `POST /v1/chat/completions` — OpenAI-compatible chat completions.
 
