@@ -282,7 +282,7 @@ def test_automatic_mode_tries_discovered_models_after_temporary_limit(monkeypatc
     assert calls == [("groq", None), ("groq", "model-a")]
 
 
-def test_generic_429_skips_same_provider_models_and_uses_next_provider(monkeypatch):
+def test_generic_429_does_not_rotate_models_or_providers(monkeypatch):
     monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
     monkeypatch.setattr(main, "load_config", lambda: sample_config())
     monkeypatch.setattr(main, "_routing_index", 0)
@@ -290,18 +290,14 @@ def test_generic_429_skips_same_provider_models_and_uses_next_provider(monkeypat
 
     async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
         calls.append((provider_id, model_override))
-        if provider_id == "groq":
-            raise main.ProviderError(
-                "account rate limit",
-                status_code=429,
-                error_code="rate_limit_exceeded",
-            )
-        return {"choices": [{"message": {"content": "backup provider works"}}]}
+        raise main.ProviderError(
+            "account rate limit",
+            status_code=429,
+            error_code="rate_limit_exceeded",
+        )
 
-    async def unexpected_list(provider_id, *args, **kwargs):
-        if provider_id == "groq":
-            raise AssertionError("A generic 429 must not trigger same-provider model rotation")
-        return []
+    async def unexpected_list(*args, **kwargs):
+        raise AssertionError("Generic 429 must not trigger model discovery")
 
     monkeypatch.setattr(main, "chat_completion", fake_chat)
     monkeypatch.setattr(main, "list_models", unexpected_list)
@@ -309,8 +305,9 @@ def test_generic_429_skips_same_provider_models_and_uses_next_provider(monkeypat
         "POST", "/v1/chat/completions",
         json={"model": "auto", "messages": [{"role": "user", "content": "hello"}]},
     )
-    assert response.status_code == 200
-    assert calls == [("groq", None), ("backup", None)]
+    assert response.status_code == 503
+    assert calls == [("groq", None)]
+
 
 
 def test_exhausted_billing_quota_does_not_rotate_to_another_provider(monkeypatch):
