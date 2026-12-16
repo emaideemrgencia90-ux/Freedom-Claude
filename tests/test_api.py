@@ -139,3 +139,77 @@ def test_provider_enable_rejects_unknown_id(monkeypatch, tmp_path):
         json={"enabled": True},
     )
     assert response.status_code == 404
+
+
+def test_explicit_provider_forwards_key_and_model_override(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    captured = {}
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        captured.update({
+            "provider_id": provider_id,
+            "api_key": api_key_override,
+            "model": model_override,
+            "payload_model": payload.get("model"),
+        })
+        return {"choices": [{"message": {"content": "ok"}}]}
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    response = request(
+        "POST", "/v1/chat/completions",
+        headers={
+            "X-Provider-ID": "groq",
+            "X-Provider-Key": "provider-secret",
+            "X-Model": "custom-model",
+        },
+        json={"model": "request-model", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert captured == {
+        "provider_id": "groq",
+        "api_key": "provider-secret",
+        "model": "custom-model",
+        "payload_model": "request-model",
+    }
+
+
+def test_automatic_routing_falls_back_after_provider_error(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    monkeypatch.setattr(main, "load_config", lambda: sample_config())
+    monkeypatch.setattr(main, "_routing_index", 0)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        calls.append(provider_id)
+        if provider_id == "groq":
+            raise main.ProviderError("simulated provider outage")
+        return {"choices": [{"message": {"content": "backup works"}}]}
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    response = request(
+        "POST", "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "backup works"
+    assert calls == ["groq", "backup"]
+
+
+def test_automatic_routing_skips_disabled_providers(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    config = sample_config(enabled=False)
+    monkeypatch.setattr(main, "load_config", lambda: config)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, api_key_override=None, model_override=None):
+        calls.append(provider_id)
+        return {"choices": [{"message": {"content": "ok"}}]}
+
+    monkeypatch.setattr(main, "chat_completion", fake_chat)
+    response = request(
+        "POST", "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert calls == ["backup"]
