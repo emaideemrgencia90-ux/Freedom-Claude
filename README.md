@@ -54,7 +54,8 @@ Set provider credentials as environment variables. Never paste API keys into sou
 ## API
 
 - `GET /health` — gateway status.
-- `GET /v1/models` — configured model IDs.
+- `GET /v1/models` — enabled gateway model IDs.
+- `GET /api/providers/{provider_id}/models` — discover model IDs exposed by an enabled provider (requires that provider's key when applicable).
 - `POST /v1/chat/completions` — OpenAI-compatible chat completions.
 
 ## Security
