@@ -110,15 +110,18 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
         {"role": "user", "content": task + context_block},
     ])
 
+    executor_provider = answer_provider
+    executor_model = answer_model
     reviewed = False
     review_provider = None
+    review_model = None
     if request.depth == "deep":
         reviewer_prompt = (
             "You are TITAN's quality reviewer. Check the draft for factual overclaims, "
             "missing requirements, contradictions and unclear wording. Correct the "
             "draft directly. Do not claim external verification. Return the improved answer."
         )
-        answer, review_provider, answer_model = await _model_call([
+        answer, review_provider, review_model = await _model_call([
             {"role": "system", "content": reviewer_prompt},
             {"role": "user", "content": f"Task:\n{task}\n\nDraft answer:\n{answer}"},
         ])
@@ -133,11 +136,12 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
         "reviewed": reviewed,
         "providers": {
             "planner": plan_provider,
-            "executor": answer_provider if not reviewed else answer_provider,
+            "executor": executor_provider,
             "reviewer": review_provider,
         },
         "models": {
             "planner": plan_model,
-            "executor": answer_model,
+            "executor": executor_model,
+            "reviewer": review_model,
         },
     }
