@@ -163,3 +163,39 @@ def test_titan_memory_requires_explicit_session(monkeypatch):
         json={"task": "Remember this", "remember": True},
     )
     assert response.status_code == 422
+
+
+def test_titan_calculator_is_safe_and_authenticated(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    unauthorized = request(
+        "POST", "/api/titan/tools/calculate",
+        json={"expression": "2 * (3 + 4)"},
+    )
+    assert unauthorized.status_code == 401
+    response = request(
+        "POST", "/api/titan/tools/calculate",
+        headers={"Authorization": "Bearer secret"},
+        json={"expression": "2 * (3 + 4)"},
+    )
+    assert response.status_code == 200
+    assert response.json()["result"] == 14
+
+
+def test_titan_calculator_rejects_code_execution(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    response = request(
+        "POST", "/api/titan/tools/calculate",
+        json={"expression": "__import__('os').system('echo unsafe')"},
+    )
+    assert response.status_code == 422
+
+
+def test_titan_text_stats(monkeypatch):
+    monkeypatch.delenv("FREEDOM_API_KEY", raising=False)
+    response = request(
+        "POST", "/api/titan/tools/text-stats",
+        json={"text": "Hello world. Another line!"},
+    )
+    assert response.status_code == 200
+    assert response.json()["result"]["words"] == 4
+    assert response.json()["result"]["sentences"] == 2
