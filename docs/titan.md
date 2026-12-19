@@ -5,7 +5,7 @@ TITAN is an orchestration layer mounted inside Freedom-Claude. Freedom-Claude re
 ## Current capabilities
 
 - `GET /api/titan/health`: reports whether at least one provider is enabled.
-- `POST /api/titan/chat`: runs a planning stage and an execution stage; `depth: "deep"` adds a review stage.
+- `POST /api/titan/chat`: `depth: "quick"` runs one direct response; `standard` runs planning plus execution; `deep` adds a review stage.
 - Optional task context can be supplied in `context`.
 - The API is protected by the same `FREEDOM_API_KEY` gateway authentication as the rest of the private API.
 
