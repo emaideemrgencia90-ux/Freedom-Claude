@@ -33,9 +33,8 @@ The deep mode uses three model calls (planner, executor and reviewer); standard 
 
 ## Next development stages
 
-1. Conversation/session memory with explicit retention controls.
-2. A tool registry with per-tool permissions and dry-run support.
-3. Search and file-analysis adapters with citations.
-4. Streaming responses and task progress.
-5. Mobile TITAN dashboard and configurable agent profiles.
-6. Integration tests against mock providers and Android/Termux smoke tests.
+1. A tool registry with per-tool permissions and dry-run support.
+2. Search and file-analysis adapters with citations.
+3. Streaming responses and task progress.
+4. Mobile TITAN dashboard and configurable agent profiles.
+5. Integration tests against mock providers and Android/Termux smoke tests.
