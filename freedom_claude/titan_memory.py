@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -33,8 +34,21 @@ def _connect() -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def _connection():
+    connection = _connect()
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def get_messages(session_id: str, limit: int = 12) -> list[dict[str, str]]:
-    with _connect() as connection:
+    with _connection() as connection:
         rows = connection.execute(
             "SELECT role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
             (session_id, max(1, min(40, limit))),
@@ -43,7 +57,7 @@ def get_messages(session_id: str, limit: int = 12) -> list[dict[str, str]]:
 
 
 def add_turn(session_id: str, user_content: str, assistant_content: str) -> None:
-    with _connect() as connection:
+    with _connection() as connection:
         connection.executemany(
             "INSERT INTO messages(session_id, role, content) VALUES (?, ?, ?)",
             [
