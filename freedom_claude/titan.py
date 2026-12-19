@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import os
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from .config import load_config
+from .providers import ProviderError, chat_completion
+from .security import require_client_key
+
+router = APIRouter(prefix="/api/titan", tags=["TITAN AI"])
+
+
+class TitanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task: str = Field(min_length=1, max_length=12000)
+    context: str = Field(default="", max_length=12000)
+    depth: Literal["quick", "standard", "deep"] = "standard"
+
+
+def _provider_order() -> list[str]:
+    config = load_config()
+    preferred = os.getenv("DEFAULT_PROVIDER", "").strip()
+    candidates = ([preferred] if preferred else []) + config.routing.fallback
+    if not candidates:
+        candidates = list(config.providers)
+    return list(dict.fromkeys(candidates))
+
+
+async def _model_call(messages: list[dict[str, str]]) -> tuple[str, str, str]:
+    """Use Freedom-Claude's configured providers; never bypass quota or explicit policy."""
+    config = load_config()
+    last_error: ProviderError | None = None
+
+    for provider_id in _provider_order():
+        provider = config.providers.get(provider_id)
+        if provider is None or not provider.enabled:
+            continue
+        try:
+            result = await chat_completion(
+                provider_id,
+                provider,
+                {
+                    "messages": messages,
+                    "temperature": 0.3,
+                    "max_tokens": 4096,
+                },
+            )
+            content = result.get("choices", [{}])[0].get("message", {}).get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ProviderError(f"{provider_id} returned an empty response")
+            return content.strip(), provider_id, provider.model
+        except ProviderError as exc:
+            last_error = exc
+            # Billing exhaustion, invalid credentials and policy/configuration
+            # failures must not trigger another provider.
+            if exc.quota_exhausted or not exc.safe_to_fallback:
+                break
+
+    if last_error:
+        raise HTTPException(status_code=503, detail=f"TITAN could not reach an available model: {last_error}") from last_error
+    raise HTTPException(status_code=503, detail="No enabled provider is available. Enable and configure a provider in Freedom-Claude.")
+
+
+@router.get("/health", dependencies=[Depends(require_client_key)])
+async def titan_health() -> dict[str, Any]:
+    config = load_config()
+    enabled = [
+        provider_id for provider_id, provider in config.providers.items()
+        if provider.enabled
+    ]
+    return {
+        "name": "TITAN AI",
+        "status": "ready" if enabled else "waiting_for_provider",
+        "engine": "Freedom-Claude",
+        "enabled_providers": enabled,
+        "modes": ["quick", "standard", "deep"],
+    }
+
+
+@router.post("/chat", dependencies=[Depends(require_client_key)])
+async def titan_chat(request: TitanRequest) -> dict[str, Any]:
+    task = request.task.strip()
+    if not task:
+        raise HTTPException(status_code=422, detail="Task cannot be blank")
+
+    context = request.context.strip()
+    context_block = f"\nAdditional user context:\n{context}" if context else ""
+
+    planner_prompt = (
+        "You are TITAN, a careful AI task orchestrator. Create a concise, practical "
+        "execution plan for the user's task. Identify assumptions and missing facts. "
+        "Do not claim to have used tools or verified facts. Return only the plan."
+    )
+    plan, plan_provider, plan_model = await _model_call([
+        {"role": "system", "content": planner_prompt},
+        {"role": "user", "content": task + context_block},
+    ])
+
+    executor_prompt = (
+        "You are TITAN, executing a task using the supplied plan. Follow the plan, "
+        "answer the user directly, distinguish verified facts from assumptions, "
+        "and state clearly when external tools or live data would be required. "
+        "Never invent completed actions.\n\nExecution plan:\n" + plan
+    )
+    answer, answer_provider, answer_model = await _model_call([
+        {"role": "system", "content": executor_prompt},
+        {"role": "user", "content": task + context_block},
+    ])
+
+    reviewed = False
+    review_provider = None
+    if request.depth == "deep":
+        reviewer_prompt = (
+            "You are TITAN's quality reviewer. Check the draft for factual overclaims, "
+            "missing requirements, contradictions and unclear wording. Correct the "
+            "draft directly. Do not claim external verification. Return the improved answer."
+        )
+        answer, review_provider, answer_model = await _model_call([
+            {"role": "system", "content": reviewer_prompt},
+            {"role": "user", "content": f"Task:\n{task}\n\nDraft answer:\n{answer}"},
+        ])
+        reviewed = True
+
+    return {
+        "assistant": "TITAN AI",
+        "engine": "Freedom-Claude",
+        "depth": request.depth,
+        "plan": plan,
+        "answer": answer,
+        "reviewed": reviewed,
+        "providers": {
+            "planner": plan_provider,
+            "executor": answer_provider if not reviewed else answer_provider,
+            "reviewer": review_provider,
+        },
+        "models": {
+            "planner": plan_model,
+            "executor": answer_model,
+        },
+    }
