@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .titan_memory import add_turn, clear_messages, get_messages
-
 from .config import load_config
 from .providers import ProviderError, chat_completion
 from .security import require_client_key
+from .titan_memory import add_turn, clear_messages, get_messages
 
 router = APIRouter(prefix="/api/titan", tags=["TITAN AI"])
 
@@ -97,6 +97,7 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
     memory_block = "\n\nPrevious conversation (user-approved memory):\n" + "\n".join(
         f"{item['role']}: {item['content']}" for item in prior_messages
     ) if prior_messages else ""
+    user_memory_content = task + (f"\nAdditional user context:\n{context}" if context else "")
     context_block = (f"\nAdditional user context:\n{context}" if context else "") + memory_block
 
     planner_prompt = (
@@ -110,7 +111,7 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
             {"role": "user", "content": task + context_block},
         ])
         if request.remember and request.session_id:
-            add_turn(request.session_id, task + context_block, answer)
+            add_turn(request.session_id, user_memory_content, answer)
         return {
             "assistant": "TITAN AI",
             "engine": "Freedom-Claude",
@@ -180,7 +181,7 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
 
 @router.get("/memory/{session_id}", dependencies=[Depends(require_client_key)])
 async def titan_memory(session_id: str) -> dict[str, Any]:
-    if not __import__("re").fullmatch(r"[A-Za-z0-9_-]{8,80}", session_id):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", session_id):
         raise HTTPException(status_code=422, detail="Invalid session_id")
     messages = get_messages(session_id)
     return {"session_id": session_id, "messages": messages, "count": len(messages)}
