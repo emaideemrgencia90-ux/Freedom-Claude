@@ -124,6 +124,61 @@ async def discover_provider_models(
     return {"provider": provider_id, "data": models}
 
 
+def _diagnostic_failure(exc: ProviderError) -> dict[str, str]:
+    """Return a safe, actionable status without exposing provider response bodies."""
+    if "Missing API key" in str(exc):
+        return {"status": "missing_key", "message": "Chave de API ausente. Informe a chave deste provedor no painel."}
+    if exc.quota_exhausted:
+        return {"status": "billing_limit", "message": "O provedor informou que a cota de cobrança/créditos está esgotada. Verifique a conta no site oficial."}
+    if exc.status_code in {401, 403}:
+        return {"status": "invalid_credentials", "message": "O provedor recusou a chave ou não autorizou o acesso. Confira a chave e as permissões."}
+    if exc.status_code == 429:
+        return {"status": "rate_limited", "message": "O provedor aplicou um limite temporário de requisições. Aguarde e tente novamente."}
+    if exc.status_code == 404:
+        return {"status": "catalog_unavailable", "message": "O endpoint de catálogo /models não foi encontrado. O chat ainda pode funcionar se você informar o ID exato do modelo."}
+    if exc.status_code is None:
+        return {"status": "network_error", "message": "Não foi possível alcançar o provedor. Verifique a conexão e o endereço configurado."}
+    if exc.status_code >= 500:
+        return {"status": "provider_unavailable", "message": "O serviço do provedor está indisponível ou apresentou erro interno. Tente novamente mais tarde."}
+    return {"status": "provider_error", "message": "O provedor rejeitou a consulta de diagnóstico. Confira a configuração e a documentação oficial."}
+
+
+@app.get("/api/providers/{provider_id}/diagnostics", dependencies=[Depends(require_client_key)])
+async def diagnose_provider(
+    provider_id: str,
+    x_provider_key: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Check provider access using only its model-catalog endpoint (no chat prompt)."""
+    config = load_config()
+    provider = config.providers.get(provider_id)
+    if provider is None:
+        raise HTTPException(status_code=404, detail="Unknown provider ID")
+    if not provider.enabled:
+        raise HTTPException(status_code=403, detail="This provider is disabled in server configuration")
+
+    try:
+        discovered = await list_models(provider_id, provider, api_key_override=x_provider_key)
+    except ProviderError as exc:
+        return {
+            "provider": provider_id,
+            **_diagnostic_failure(exc),
+            "model_count": 0,
+            "models": [],
+        }
+
+    model_ids = list(dict.fromkeys(
+        item["id"] for item in discovered
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    ))
+    return {
+        "provider": provider_id,
+        "status": "ok",
+        "message": "Conexão confirmada pelo catálogo de modelos. Nenhuma mensagem de chat foi enviada.",
+        "model_count": len(model_ids),
+        "models": model_ids[:5],
+    }
+
+
 @app.get("/v1/models", dependencies=[Depends(require_client_key)])
 async def models() -> dict[str, Any]:
     """Expose discovered model IDs, namespaced by provider."""

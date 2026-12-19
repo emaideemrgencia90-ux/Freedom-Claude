@@ -1,6 +1,6 @@
 # Freedom Claude — Project Memory
 
-Last updated: 2026-12-16
+Last updated: 2026-12-19
 
 This file is the persistent project handoff for Claude and other coding assistants. Read it before making changes. Update it whenever architecture, status, provider configuration, security behavior, or project priorities change.
 
@@ -43,6 +43,7 @@ The gateway exposes:
 - `GET /health`
 - `GET /api/providers`
 - `GET /api/providers/{provider_id}/models` (fetches the provider's OpenAI-compatible model catalog)
+- `GET /api/providers/{provider_id}/diagnostics` (checks provider catalog access and returns sanitized status categories without sending a chat prompt)
 - `POST /api/providers/{provider_id}/enabled`
 - `GET /v1/models`
 - `POST /v1/chat/completions`
@@ -60,7 +61,7 @@ All hosted providers are disabled by default. Ollama is also now disabled by def
 | openrouter | https://openrouter.ai/api/v1 | openrouter/free | OPENROUTER_API_KEY | disabled |
 | sambanova | https://api.sambanova.ai/v1 | Meta-Llama-3.3-70B-Instruct | SAMBANOVA_API_KEY | disabled |
 | mistral | https://api.mistral.ai/openai/v1 | mistral-small-latest | MISTRAL_API_KEY | disabled |
-| cloudflare | https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1 | @cf/meta/llama-3.1-8b-instruct | CLOUDFLARE_API_TOKEN | disabled |
+| cloudflare | https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1 | @cf/meta/llama-3.3-70b-instruct-fp8-fast | CLOUDFLARE_API_TOKEN | disabled |
 | cohere | https://api.cohere.ai/compatibility/v1 | command-a-plus-05-2026 | COHERE_API_KEY | disabled |
 
 Provider model IDs and free-tier terms can change. Verify each against the provider's current official documentation before claiming it works or is free. Cohere's configured model is an example and must be checked for current availability.
@@ -114,11 +115,10 @@ Do not put real secrets in GitHub files or screenshots.
 
 ## Next priorities
 
-1. Re-check GitHub Actions for the latest commit and inspect any remaining failures.
-2. Add a real provider connection diagnostic and distinguish invalid credentials, unavailable models, rate limits, and network errors without leaking secrets.
-3. Verify provider endpoints and model IDs against official documentation; no provider has been live-tested without authorized credentials.
-4. Decide whether a full Anthropic Messages API adapter is in scope; it requires protocol coverage and dedicated compatibility tests, not a superficial route alias.
-5. Complete a hands-on Android browser/PWA check with the user.
+1. Verify GitHub Actions for the provider-diagnostics branch and merge only after all tests pass.
+2. Verify provider endpoints and model IDs against official documentation; no provider has been live-tested without authorized credentials.
+3. Decide whether a full Anthropic Messages API adapter is in scope; it requires protocol coverage and dedicated compatibility tests, not a superficial route alias.
+4. Complete a hands-on Android browser/PWA check with the user, especially the installed Termux Python/ABI combination.
 
 ## Definition of done
 
