@@ -25,9 +25,17 @@ Send it to `POST /api/titan/chat` with `Authorization: Bearer <FREEDOM_API_KEY>`
 
 Memory is disabled by default. To opt in, send `remember: true` and a caller-generated `session_id` (8–80 letters, digits, underscores or hyphens) with a chat request. Messages are stored locally in SQLite under `data/titan_memory.sqlite3` by default, or at `TITAN_MEMORY_DB` if configured. The store keeps at most 40 messages per session. Retrieve with `GET /api/titan/memory/{session_id}` and erase with `DELETE /api/titan/memory/{session_id}`; both endpoints require the gateway key when configured. Do not put secrets or highly sensitive information in conversation memory.
 
+## Built-in tools
+
+- `GET /api/titan/tools`: lists available local utilities.
+- `POST /api/titan/tools/calculate`: safe arithmetic parser supporting numeric values, parentheses, `+`, `-`, `*`, `/`, `//`, `%` and bounded exponentiation. It does not evaluate Python or run commands.
+- `POST /api/titan/tools/text-stats`: counts characters, words, sentences and lines for text up to 20,000 characters.
+
+All tool endpoints use the gateway authentication dependency.
+
 ## Architecture boundary
 
-TITAN currently orchestrates model calls only. It does not yet have permission to execute arbitrary shell commands, modify files, browse authenticated accounts, or publish content. Those capabilities require separate, narrowly scoped tools, user authorization, audit logs and tests before activation.
+TITAN currently orchestrates model calls and exposes a small set of deterministic local utilities. It still does not have permission to execute arbitrary shell commands, modify arbitrary files, browse authenticated accounts, or publish content. It does not yet have permission to execute arbitrary shell commands, modify files, browse authenticated accounts, or publish content. Those capabilities require separate, narrowly scoped tools, user authorization, audit logs and tests before activation.
 
 The deep mode uses three model calls (planner, executor and reviewer); standard uses two; quick uses one direct model call. Provider pricing, free quotas and model availability remain controlled by each provider. Billing-quota exhaustion is not bypassed by fallback.
 
