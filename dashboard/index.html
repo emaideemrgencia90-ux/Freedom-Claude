@@ -36,6 +36,21 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 <div class="actions"><button id="clearSecrets" class="danger">Limpar todas as chaves salvas</button></div>
 <div id="serverStatus" class="status">Aguardando verificação…</div>
 </section>
+
+<section class="card">
+<div class="row"><h2>TITAN AI</h2><span class="pill">Motor Freedom-Claude</span></div>
+<p class="sub">Descreva uma tarefa. A TITAN pode responder diretamente, planejar e executar a resposta em etapas, ou revisar o resultado.</p>
+<label for="titanTask">Sua tarefa</label>
+<textarea id="titanTask" rows="5" placeholder="Ex.: Analise este problema e monte um plano detalhado..."></textarea>
+<label for="titanDepth">Modo de raciocínio</label>
+<select id="titanDepth"><option value="quick">Quick · resposta direta</option><option value="standard" selected>Standard · planejar + executar</option><option value="deep">Deep · planejar + executar + revisar</option></select>
+<label><input id="titanRemember" type="checkbox" style="width:auto;min-height:0;margin-right:8px">Salvar memória desta conversa neste aparelho/servidor</label>
+<p class="sub">A memória é opcional e fica no SQLite local do servidor. Use “Apagar memória” quando quiser limpar a sessão.</p>
+<div class="actions"><button id="titanRun">Executar tarefa</button><button id="titanClear" class="secondary">Apagar memória</button></div>
+<div id="titanStatus" class="status">Pronta para receber uma tarefa.</div>
+<div id="titanResult" class="status" style="white-space:pre-wrap;display:none"></div>
+</section>
+
 <div class="grid">
 <section class="card">
 <h2>Adicionar provedor</h2>
@@ -126,6 +141,39 @@ $('clearSecrets').onclick=()=>{const data=read();Object.keys(data).forEach(id=>{
 $('checkServer').onclick=async()=>{try{const r=await fetch('/health');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();$('connection').textContent='Online';status('serverStatus','Gateway ativo · versão '+d.version,'good')}catch(e){$('connection').textContent='Offline';status('serverStatus','Não foi possível acessar o gateway. Verifique se ele está iniciado.','bad')}};
 $('testAuto').onclick=async()=>{status('testStatus','Testando seleção automática e rotação de modelos…');$('testAuto').disabled=true;try{const r=await fetch('/v1/chat/completions',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model:'auto',messages:[{role:'user',content:$('prompt').value}],max_tokens:100})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Falha HTTP '+r.status);status('testStatus',data.choices?.[0]?.message?.content||'Resposta recebida pelo modo automático.','good')}catch(e){status('testStatus','Falha no modo automático: '+e.message+' · Confira as chaves configuradas no servidor.','bad')}finally{$('testAuto').disabled=false}};
 $('test').onclick=async()=>{const p=current(),saved=read()[p.id];if(!p.key&&p.id!=='ollama')p.key=saved?.key||'';if(!p.model)p.model=saved?.model||catalog[p.id].model;if(p.id!=='ollama'&&!p.key){status('testStatus','Salve ou informe a chave de API primeiro.','bad');return}status('testStatus','Enviando teste…');$('test').disabled=true;try{const r=await fetch('/v1/chat/completions',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json','X-Provider-ID':p.id,'X-Provider-Key':p.key,'X-Model':p.model}),body:JSON.stringify({messages:[{role:'user',content:$('prompt').value}],max_tokens:100})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Falha HTTP '+r.status);status('testStatus',data.choices?.[0]?.message?.content||'Resposta recebida.','good')}catch(e){status('testStatus','Falha: '+e.message,'bad')}finally{$('test').disabled=false}};
+
+const titanSessionKey='freedomClaude.titanSession.v1';
+function titanSession(){let id=localStorage.getItem(titanSessionKey);if(!id){id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,'');localStorage.setItem(titanSessionKey,id)}return id}
+$('titanRun').onclick=async()=>{
+ const task=$('titanTask').value.trim();
+ if(!task){status('titanStatus','Digite uma tarefa primeiro.','bad');return}
+ const remember=$('titanRemember').checked;
+ const body={task,depth:$('titanDepth').value,remember};
+ if(remember)body.session_id=titanSession();
+ $('titanRun').disabled=true;$('titanResult').style.display='none';
+ status('titanStatus','TITAN está processando sua tarefa…');
+ try{
+  const response=await fetch('/api/titan/chat',{method:'POST',headers:gatewayHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'HTTP '+response.status);
+  const result=(data.plan?'PLANO\n'+data.plan+'\n\n':'')+'RESPOSTA\n'+data.answer+'\n\nModo: '+data.depth+'\nProvedores: '+Object.entries(data.providers||{}).filter(([,v])=>v).map(([k,v])=>k+': '+v).join(' · ');
+  $('titanResult').textContent=result;$('titanResult').style.display='block';
+  status('titanStatus','Tarefa concluída.','good');
+ }catch(error){status('titanStatus','Não foi possível executar: '+error.message,'bad')}
+ finally{$('titanRun').disabled=false}
+};
+$('titanClear').onclick=async()=>{
+ const id=localStorage.getItem(titanSessionKey);
+ if(!id){status('titanStatus','Nenhuma sessão de memória foi criada.');return}
+ $('titanClear').disabled=true;
+ try{
+  const response=await fetch('/api/titan/memory/'+encodeURIComponent(id),{method:'DELETE',headers:gatewayHeaders()});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'HTTP '+response.status);
+  status('titanStatus',data.deleted_messages+' mensagens apagadas da memória.','good');
+ }catch(error){status('titanStatus','Não foi possível apagar a memória: '+error.message,'bad')}
+ finally{$('titanClear').disabled=false}
+};
+
 $('model').value=catalog.groq.model;$('gatewayKey').value=localStorage.getItem(gatewayStoreKey)||'';$('gatewayKey').addEventListener('change',()=>{localStorage.setItem(gatewayStoreKey,$('gatewayKey').value.trim());loadServerProviders()});render();$('checkServer').click();loadServerProviders();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/assets/sw.js').catch(()=>{})}
 </script><script src="/assets/diagnostics.js"></script>
