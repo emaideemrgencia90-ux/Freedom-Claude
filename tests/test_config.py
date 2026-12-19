@@ -42,7 +42,7 @@ def test_cloudflare_is_configured_but_disabled_by_default():
     provider = config.providers["cloudflare"]
     assert provider.base_url.endswith("${CLOUDFLARE_ACCOUNT_ID}/ai/v1")
     assert provider.api_key_env == "CLOUDFLARE_API_TOKEN"
-    assert provider.model == "@cf/meta/llama-3.1-8b-instruct"
+    assert provider.model == "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     assert provider.enabled is False
     assert "cloudflare" in config.routing.fallback
 
