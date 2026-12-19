@@ -93,7 +93,9 @@ def test_titan_rejects_blank_task(monkeypatch):
     )
     assert response.status_code == 422
 
-\n\ndef test_titan_quick_uses_one_model_call(monkeypatch):
+
+
+def test_titan_quick_uses_one_model_call(monkeypatch):
     monkeypatch.setenv("FREEDOM_API_KEY", "secret")
     monkeypatch.setattr(titan, "load_config", sample_config)
     calls = []
