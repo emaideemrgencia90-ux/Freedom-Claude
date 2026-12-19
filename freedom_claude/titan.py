@@ -94,6 +94,22 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
         "execution plan for the user's task. Identify assumptions and missing facts. "
         "Do not claim to have used tools or verified facts. Return only the plan."
     )
+    if request.depth == "quick":
+        answer, answer_provider, answer_model = await _model_call([
+            {"role": "system", "content": "You are TITAN, a precise and helpful AI assistant. Solve the user's task directly. Be clear about uncertainty and never claim actions you did not perform."},
+            {"role": "user", "content": task + context_block},
+        ])
+        return {
+            "assistant": "TITAN AI",
+            "engine": "Freedom-Claude",
+            "depth": "quick",
+            "plan": None,
+            "answer": answer,
+            "reviewed": False,
+            "providers": {"planner": None, "executor": answer_provider, "reviewer": None},
+            "models": {"planner": None, "executor": answer_model, "reviewer": None},
+        }
+
     plan, plan_provider, plan_model = await _model_call([
         {"role": "system", "content": planner_prompt},
         {"role": "user", "content": task + context_block},
