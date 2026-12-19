@@ -14,12 +14,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from .config import load_config, set_provider_enabled
 from .providers import ProviderError, chat_completion, list_models
 from .security import require_client_key
+from .titan import router as titan_router
 
 app = FastAPI(
     title="Freedom Claude",
     version="0.4.0",
     description="Mobile-first, local-first AI gateway for configured providers.",
 )
+app.include_router(titan_router)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Load local secrets/configuration before any route reads os.environ.
