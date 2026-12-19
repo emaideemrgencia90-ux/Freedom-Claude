@@ -35,14 +35,13 @@ All tool endpoints use the gateway authentication dependency.
 
 ## Architecture boundary
 
-TITAN currently orchestrates model calls and exposes a small set of deterministic local utilities. It still does not have permission to execute arbitrary shell commands, modify arbitrary files, browse authenticated accounts, or publish content. It does not yet have permission to execute arbitrary shell commands, modify files, browse authenticated accounts, or publish content. Those capabilities require separate, narrowly scoped tools, user authorization, audit logs and tests before activation.
+TITAN currently orchestrates model calls and exposes a small set of deterministic local utilities. It does not have permission to execute arbitrary shell commands, modify arbitrary files, browse authenticated accounts, or publish content. Those capabilities require separate, narrowly scoped tools, user authorization, audit logs and tests before activation.
 
 The deep mode uses three model calls (planner, executor and reviewer); standard uses two; quick uses one direct model call. Provider pricing, free quotas and model availability remain controlled by each provider. Billing-quota exhaustion is not bypassed by fallback.
 
 ## Next development stages
 
-1. A tool registry with per-tool permissions and dry-run support.
+1. A tool registry with model-directed invocation and per-tool permissions.
 2. Search and file-analysis adapters with citations.
 3. Streaming responses and task progress.
-4. Mobile TITAN dashboard and configurable agent profiles.
-5. Integration tests against mock providers and Android/Termux smoke tests.
+4. More specialized agent profiles and Android/Termux smoke tests.
