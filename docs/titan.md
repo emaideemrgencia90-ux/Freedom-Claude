@@ -25,7 +25,7 @@ Send it to `POST /api/titan/chat` with `Authorization: Bearer <FREEDOM_API_KEY>`
 
 TITAN currently orchestrates model calls only. It does not yet have permission to execute arbitrary shell commands, modify files, browse authenticated accounts, or publish content. Those capabilities require separate, narrowly scoped tools, user authorization, audit logs and tests before activation.
 
-The deep mode uses three model calls (planner, executor and reviewer); standard uses two; quick currently uses the same safe two-stage pipeline with a shorter task prompt expected from the caller. Provider pricing, free quotas and model availability remain controlled by each provider. Billing-quota exhaustion is not bypassed by fallback.
+The deep mode uses three model calls (planner, executor and reviewer); standard uses two; quick uses one direct model call. Provider pricing, free quotas and model availability remain controlled by each provider. Billing-quota exhaustion is not bypassed by fallback.
 
 ## Next development stages
 
