@@ -21,6 +21,10 @@ Example request:
 
 Send it to `POST /api/titan/chat` with `Authorization: Bearer <FREEDOM_API_KEY>`.
 
+## Local conversation memory
+
+Memory is disabled by default. To opt in, send `remember: true` and a caller-generated `session_id` (8–80 letters, digits, underscores or hyphens) with a chat request. Messages are stored locally in SQLite under `data/titan_memory.sqlite3` by default, or at `TITAN_MEMORY_DB` if configured. The store keeps at most 40 messages per session. Retrieve with `GET /api/titan/memory/{session_id}` and erase with `DELETE /api/titan/memory/{session_id}`; both endpoints require the gateway key when configured. Do not put secrets or highly sensitive information in conversation memory.
+
 ## Architecture boundary
 
 TITAN currently orchestrates model calls only. It does not yet have permission to execute arbitrary shell commands, modify files, browse authenticated accounts, or publish content. Those capabilities require separate, narrowly scoped tools, user authorization, audit logs and tests before activation.
