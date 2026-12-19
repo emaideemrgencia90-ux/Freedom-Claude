@@ -77,7 +77,7 @@ def add_turn(session_id: str, user_content: str, assistant_content: str) -> None
 
 
 def clear_messages(session_id: str) -> int:
-    with _connect() as connection:
+    with _connection() as connection:
         cursor = connection.execute(
             "DELETE FROM messages WHERE session_id = ?", (session_id,)
         )
