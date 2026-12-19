@@ -92,3 +92,24 @@ def test_titan_rejects_blank_task(monkeypatch):
         json={"task": "   "},
     )
     assert response.status_code == 422
+
+\n\ndef test_titan_quick_uses_one_model_call(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    monkeypatch.setattr(titan, "load_config", sample_config)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, **kwargs):
+        calls.append(payload)
+        return {"choices": [{"message": {"content": "Quick answer"}}]}
+
+    monkeypatch.setattr(titan, "chat_completion", fake_chat)
+    response = request(
+        "POST",
+        "/api/titan/chat",
+        headers={"Authorization": "Bearer secret"},
+        json={"task": "Define gravity", "depth": "quick"},
+    )
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Quick answer"
+    assert response.json()["plan"] is None
+    assert len(calls) == 1
