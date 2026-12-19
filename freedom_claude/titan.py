@@ -11,8 +11,19 @@ from .config import load_config
 from .providers import ProviderError, chat_completion
 from .security import require_client_key
 from .titan_memory import add_turn, clear_messages, get_messages
+from .titan_tools import ToolInputError, calculate, text_stats
 
 router = APIRouter(prefix="/api/titan", tags=["TITAN AI"])
+
+
+class TitanToolRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expression: str = Field(min_length=1, max_length=200)
+
+
+class TitanTextStatsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(max_length=20000)
 
 
 class TitanRequest(BaseModel):
@@ -193,3 +204,41 @@ async def titan_clear_memory(session_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="Invalid session_id")
     deleted = clear_messages(session_id)
     return {"session_id": session_id, "deleted_messages": deleted}
+
+
+@router.get("/tools", dependencies=[Depends(require_client_key)])
+async def titan_tools() -> dict[str, Any]:
+    return {
+        "tools": [
+            {
+                "name": "calculate",
+                "description": "Evaluate basic arithmetic safely; no code execution.",
+                "endpoint": "POST /api/titan/tools/calculate",
+                "input": {"expression": "2 * (3 + 4)"},
+            },
+            {
+                "name": "text_stats",
+                "description": "Count characters, words, sentences and lines.",
+                "endpoint": "POST /api/titan/tools/text-stats",
+                "input": {"text": "Example text."},
+            },
+        ]
+    }
+
+
+@router.post("/tools/calculate", dependencies=[Depends(require_client_key)])
+async def titan_calculate(request: TitanToolRequest) -> dict[str, Any]:
+    try:
+        result = calculate(request.expression)
+    except ToolInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"tool": "calculate", "expression": request.expression, "result": result}
+
+
+@router.post("/tools/text-stats", dependencies=[Depends(require_client_key)])
+async def titan_text_stats(request: TitanTextStatsRequest) -> dict[str, Any]:
+    try:
+        result = text_stats(request.text)
+    except ToolInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"tool": "text_stats", "result": result}
