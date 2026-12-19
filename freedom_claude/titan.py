@@ -6,6 +6,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from .titan_memory import add_turn, clear_messages, get_messages
+
 from .config import load_config
 from .providers import ProviderError, chat_completion
 from .security import require_client_key
@@ -18,6 +20,8 @@ class TitanRequest(BaseModel):
     task: str = Field(min_length=1, max_length=12000)
     context: str = Field(default="", max_length=12000)
     depth: Literal["quick", "standard", "deep"] = "standard"
+    session_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,80}$")
+    remember: bool = False
 
 
 def _provider_order() -> list[str]:
@@ -87,7 +91,13 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="Task cannot be blank")
 
     context = request.context.strip()
-    context_block = f"\nAdditional user context:\n{context}" if context else ""
+    if request.remember and not request.session_id:
+        raise HTTPException(status_code=422, detail="session_id is required when remember=true")
+    prior_messages = get_messages(request.session_id) if request.remember and request.session_id else []
+    memory_block = "\n\nPrevious conversation (user-approved memory):\n" + "\n".join(
+        f"{item['role']}: {item['content']}" for item in prior_messages
+    ) if prior_messages else ""
+    context_block = (f"\nAdditional user context:\n{context}" if context else "") + memory_block
 
     planner_prompt = (
         "You are TITAN, a careful AI task orchestrator. Create a concise, practical "
@@ -99,6 +109,8 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
             {"role": "system", "content": "You are TITAN, a precise and helpful AI assistant. Solve the user's task directly. Be clear about uncertainty and never claim actions you did not perform."},
             {"role": "user", "content": task + context_block},
         ])
+        if request.remember and request.session_id:
+            add_turn(request.session_id, task + context_block, answer)
         return {
             "assistant": "TITAN AI",
             "engine": "Freedom-Claude",
@@ -143,6 +155,9 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
         ])
         reviewed = True
 
+    if request.remember and request.session_id:
+        add_turn(request.session_id, task + context_block, answer)
+
     return {
         "assistant": "TITAN AI",
         "engine": "Freedom-Claude",
@@ -161,3 +176,19 @@ async def titan_chat(request: TitanRequest) -> dict[str, Any]:
             "reviewer": review_model,
         },
     }
+
+
+@router.get("/memory/{session_id}", dependencies=[Depends(require_client_key)])
+async def titan_memory(session_id: str) -> dict[str, Any]:
+    if not __import__("re").fullmatch(r"[A-Za-z0-9_-]{8,80}", session_id):
+        raise HTTPException(status_code=422, detail="Invalid session_id")
+    messages = get_messages(session_id)
+    return {"session_id": session_id, "messages": messages, "count": len(messages)}
+
+
+@router.delete("/memory/{session_id}", dependencies=[Depends(require_client_key)])
+async def titan_clear_memory(session_id: str) -> dict[str, Any]:
+    if not __import__("re").fullmatch(r"[A-Za-z0-9_-]{8,80}", session_id):
+        raise HTTPException(status_code=422, detail="Invalid session_id")
+    deleted = clear_messages(session_id)
+    return {"session_id": session_id, "deleted_messages": deleted}
