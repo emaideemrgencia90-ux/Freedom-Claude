@@ -19,7 +19,7 @@ This is a developer-oriented setup using Termux. It does not require a PC, but t
    python -m pip install --upgrade pip
    python -m pip install -r requirements.txt --extra-index-url https://termux-user-repository.github.io/pypi/
    ```
-   Termux's ARM Android environment may need native wheels that are not published on the standard Python package index. The extra index above is the Termux User Repository (TUR) package index; it provides prebuilt Android packages, including `pydantic-core`. This avoids trying to compile that Rust extension on the phone. If pip still attempts a source build or reports that no matching distribution exists, stop and share the final error rather than repeatedly retrying.
+   Termux's ARM Android environment may need native wheels that are not published on the standard Python package index. The extra index above is the Termux User Repository (TUR) package index; it provides prebuilt Android packages, including `pydantic-core`. This avoids trying to compile that Rust extension on the phone. If pip still attempts a source build or reports that no matching distribution exists, stop and share the final error rather than repeatedly retrying. Termux wheels must match both the installed Python ABI (for example, `cp314`) and the Android ABI (`armeabi_v7a` or `arm64_v8a`). A generic `linux_aarch64` wheel is not an Android wheel; do not force-install it. The TUR index may not contain every Python/architecture combination.
 5. Create a private gateway key in Termux. This command generates and displays a random key locally:
    ```sh
    export FREEDOM_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
