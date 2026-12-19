@@ -64,6 +64,10 @@ Set provider credentials as environment variables. Never paste API keys into sou
 - `GET /api/providers/{provider_id}/models` — discover model IDs exposed by an enabled provider (requires that provider's key when applicable).
 - `GET /api/providers/{provider_id}/diagnostics` — check provider access using only its `/models` catalog endpoint; returns a safe status and does not send a chat prompt.
 - `POST /v1/chat/completions` — OpenAI-compatible chat completions.
+- `GET /api/titan/health` — TITAN status and enabled providers.
+- `POST /api/titan/chat` — TITAN quick, standard and deep orchestration.
+- `GET /api/titan/memory/{session_id}` / `DELETE` — opt-in local conversation memory controls.
+- `GET /api/titan/tools` and `POST /api/titan/tools/*` — safe built-in utilities.
 
 ## Security
 
