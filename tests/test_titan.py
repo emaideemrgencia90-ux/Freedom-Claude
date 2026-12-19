@@ -113,3 +113,51 @@ def test_titan_rejects_blank_task(monkeypatch):
     assert response.json()["answer"] == "Quick answer"
     assert response.json()["plan"] is None
     assert len(calls) == 1
+
+
+def test_titan_memory_is_opt_in_and_can_be_cleared(monkeypatch, tmp_path):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    monkeypatch.setenv("TITAN_MEMORY_DB", str(tmp_path / "memory.sqlite3"))
+    monkeypatch.setattr(titan, "load_config", sample_config)
+
+    async def fake_chat(provider_id, provider, payload, **kwargs):
+        return {"choices": [{"message": {"content": "Remembered answer"}}]}
+
+    monkeypatch.setattr(titan, "chat_completion", fake_chat)
+    response = request(
+        "POST",
+        "/api/titan/chat",
+        headers={"Authorization": "Bearer secret"},
+        json={
+            "task": "My project is TITAN",
+            "depth": "quick",
+            "session_id": "session_1234",
+            "remember": True,
+        },
+    )
+    assert response.status_code == 200
+    stored = request(
+        "GET",
+        "/api/titan/memory/session_1234",
+        headers={"Authorization": "Bearer secret"},
+    )
+    assert stored.status_code == 200
+    assert stored.json()["count"] == 2
+    deleted = request(
+        "DELETE",
+        "/api/titan/memory/session_1234",
+        headers={"Authorization": "Bearer secret"},
+    )
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted_messages"] == 2
+
+
+def test_titan_memory_requires_explicit_session(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    response = request(
+        "POST",
+        "/api/titan/chat",
+        headers={"Authorization": "Bearer secret"},
+        json={"task": "Remember this", "remember": True},
+    )
+    assert response.status_code == 422
