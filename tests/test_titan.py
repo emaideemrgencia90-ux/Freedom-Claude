@@ -1,0 +1,94 @@
+import asyncio
+
+import httpx
+
+from freedom_claude import main
+from freedom_claude import titan
+from freedom_claude.config import AppConfig, ProviderConfig, RoutingConfig
+
+
+def sample_config():
+    return AppConfig(
+        providers={
+            "local": ProviderConfig(
+                enabled=True,
+                base_url="http://127.0.0.1:11434/v1",
+                api_key_env="",
+                model="test-model",
+            )
+        },
+        routing=RoutingConfig(fallback=["local"]),
+    )
+
+
+def request(method: str, path: str, **kwargs):
+    async def send():
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            return await client.request(method, path, **kwargs)
+    return asyncio.run(send())
+
+
+def test_titan_requires_gateway_key(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    response = request("POST", "/api/titan/chat", json={"task": "Explain gravity"})
+    assert response.status_code == 401
+
+
+def test_titan_standard_runs_plan_and_execution(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    monkeypatch.setattr(titan, "load_config", sample_config)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, **kwargs):
+        calls.append(payload)
+        content = "Plan: explain the concept." if len(calls) == 1 else "Gravity attracts masses."
+        return {"choices": [{"message": {"content": content}}]}
+
+    monkeypatch.setattr(titan, "chat_completion", fake_chat)
+    response = request(
+        "POST",
+        "/api/titan/chat",
+        headers={"Authorization": "Bearer secret"},
+        json={"task": "Explain gravity", "depth": "standard"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["assistant"] == "TITAN AI"
+    assert body["engine"] == "Freedom-Claude"
+    assert body["plan"].startswith("Plan:")
+    assert body["answer"] == "Gravity attracts masses."
+    assert len(calls) == 2
+
+
+def test_titan_deep_adds_review_stage(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    monkeypatch.setattr(titan, "load_config", sample_config)
+    calls = []
+
+    async def fake_chat(provider_id, provider, payload, **kwargs):
+        calls.append(payload)
+        return {"choices": [{"message": {"content": f"stage-{len(calls)}"}}]}
+
+    monkeypatch.setattr(titan, "chat_completion", fake_chat)
+    response = request(
+        "POST",
+        "/api/titan/chat",
+        headers={"Authorization": "Bearer secret"},
+        json={"task": "Create a study plan", "depth": "deep"},
+    )
+    assert response.status_code == 200
+    assert response.json()["reviewed"] is True
+    assert response.json()["answer"] == "stage-3"
+    assert len(calls) == 3
+
+
+def test_titan_rejects_blank_task(monkeypatch):
+    monkeypatch.setenv("FREEDOM_API_KEY", "secret")
+    response = request(
+        "POST",
+        "/api/titan/chat",
+        headers={"Authorization": "Bearer secret"},
+        json={"task": "   "},
+    )
+    assert response.status_code == 422
