@@ -27,7 +27,11 @@ The project can distribute requests across multiple independently configured pro
 
 Automatic routing rotates enabled providers and model alternatives only for temporary/model-specific failures. Billing quota exhaustion stops the request. Explicit provider selection is respected and never silently rerouted. See [configuration](docs/configuration.md).
 
-## TITAN AI orchestration\n\nTITAN is an orchestration layer built into this gateway. It provides quick, standard (plan + execute), and deep (plan + execute + review) task modes through the authenticated `/api/titan/chat` endpoint. See [TITAN documentation](docs/titan.md).\n\n## Mobile dashboard
+## TITAN AI orchestration
+
+TITAN is an orchestration layer built into this gateway. It provides quick, standard (plan + execute), and deep (plan + execute + review) task modes through the authenticated `/api/titan/chat` endpoint. See [TITAN documentation](docs/titan.md).
+
+## Mobile dashboard
 
 The app serves a responsive dashboard at the root URL. After starting the server, open `http://127.0.0.1:8000/` on the same device. Provider keys entered in the dashboard are stored in that browser's local storage and sent to the gateway only when a request is made; they are not written to the repository or server config. Do not use this storage on shared devices. If `FREEDOM_API_KEY` is enabled, enter the same value in the dashboard's **Gateway key** field.
 
