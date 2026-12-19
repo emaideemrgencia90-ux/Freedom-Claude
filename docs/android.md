@@ -31,6 +31,7 @@ This is a developer-oriented setup using Termux. It does not require a PC, but t
    python -m uvicorn freedom_claude.main:app --host 127.0.0.1 --port 8000
    ```
 7. While Termux is running, open Chrome on the same phone and visit `http://127.0.0.1:8000/`. Press **Testar servidor** first; then configure one provider and use **Testar provedor**.
+8. Open the **TITAN AI** section, enter a task and choose Quick, Standard or Deep. Enable memory only if you want this session stored locally on the server; use **Apagar memória** to clear it.
 
 Keep Termux open while using the dashboard. Android may stop background processes to save battery; battery-optimization settings can affect reliability.
 
