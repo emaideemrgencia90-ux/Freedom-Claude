@@ -17,8 +17,8 @@ from .security import require_client_key
 from .titan import router as titan_router
 
 app = FastAPI(
-    title="Freedom Claude",
-    version="0.4.0",
+    title="TITAN AI · Freedom Claude",
+    version="0.5.0",
     description="Mobile-first, local-first AI gateway for configured providers.",
 )
 app.include_router(titan_router)
@@ -68,7 +68,7 @@ async def dashboard() -> FileResponse:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "freedom-claude", "version": "0.4.0"}
+    return {"status": "ok", "service": "freedom-claude", "version": "0.5.0"}
 
 
 @app.get("/api/providers", dependencies=[Depends(require_client_key)])
